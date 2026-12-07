@@ -23,6 +23,7 @@
 #include "settings.h"
 #include "state.h"
 #include "texmath.h"
+#include "text.h"
 #include "util.h"
 #include "wallabag.h"
 #include "wikipedia.h"
@@ -2507,6 +2508,484 @@ TEST(wallabag_sync_math) {
     CHECK_EQ(back.wallabag_format, ARTICLE_FORMAT);
     CHECK(back.from_json("{\"version\": 1, \"books\": {}}"));
     CHECK_EQ(back.wallabag_format, 0);
+}
+
+// --- links and notes (D35) ----------------------------------------------------------
+
+TEST(links_markers) {
+    for (const char* m : {"1", "12", "1234", "[3]", "(4)", "5.", "6)", " 7 ", "a", "B", "[c]", "iv", "XII", "cccxcix", "*",
+                          "**", "\xE2\x80\xA0", "\xE2\x80\xA1\xE2\x80\xA1", "\xC2\xA7", "\xC2\xB9\xC2\xB2", "12a",
+                          "[note 1]", "Nota 3", "n. 2", "[\xC2\xA0" "8\xC2\xA0]"})
+        if (!is_note_marker(m)) {
+            std::printf("  \"%s\" is a marker\n", m);
+            CHECK(false);
+        }
+    for (const char* m : {"", " ", "12345", "mix", "dim", "Iv", "here", "see", "Chapter 1", "1-2", "page 3", "ab", "12ab",
+                          "*****", "[]", "\xE2\x86\xA9", "1 2", "iiii", "vx"})
+        if (is_note_marker(m)) {
+            std::printf("  \"%s\" is not a marker\n", m);
+            CHECK(false);
+        }
+    CHECK_EQ(note_marker_core("[note 1]"), "1");
+    CHECK_EQ(note_marker_core("[12]."), "12");
+    for (const char* b : {"\xE2\x86\xA9", "\xE2\x86\xA9\xEF\xB8\x8E", "^", "<<", "Back", "[\xE2\x86\x91]", "Volver"})
+        CHECK(is_back_link(b));
+    CHECK(!is_back_link("1") && !is_back_link("background") && !is_back_link(""));
+
+    CHECK_EQ(strip_note_marker("12. Text", "12", false), "Text");
+    CHECK_EQ(strip_note_marker("[12] Text", "[12]", false), "Text");
+    CHECK_EQ(strip_note_marker("12 Text", "[12]", false), "Text");
+    CHECK_EQ(strip_note_marker("* Text", "*", false), "Text");
+    CHECK_EQ(strip_note_marker("a) Text", "a", false), "Text");
+    CHECK_EQ(strip_note_marker(". Text", "2", true), "Text"); // the number was a link
+    CHECK_EQ(strip_note_marker("a book", "a", false), "a book");
+    CHECK_EQ(strip_note_marker("1999 was", "1", false), "1999 was");
+    CHECK_EQ(strip_note_marker("19th", "19", false), "19th");
+    CHECK_EQ(strip_note_marker("Text", "3", false), "Text");
+    CHECK_EQ(strip_note_marker("Text", "see", false), "Text");
+
+    CHECK_EQ(tidy_text("  a \n\t b\xC2\xA0" "c  "), "a b c");
+    CHECK_EQ(tidy_text("para\xC2\xAD" "graph \xE2\x86\xA9\xEF\xB8\x8E"), "paragraph \xE2\x86\xA9");
+    CHECK_EQ(tidy_text("\xE2\x80"), "\xE2\x80"); // cut short: no reading past the end
+}
+
+TEST(links_step_and_tap) {
+    std::vector<PageLink> l(4);
+    l[0].kind = l[2].kind = PageLink::Note;
+    l[1].kind = PageLink::Jump;
+    l[3].kind = PageLink::Web;
+    CHECK_EQ(step_link(l, -1, 1), 0);
+    CHECK_EQ(step_link(l, -1, -1), 3);
+    CHECK_EQ(step_link(l, 0, 1), 1);
+    CHECK_EQ(step_link(l, 3, 1), 3); // stays at the ends
+    CHECK_EQ(step_link(l, 0, -1), 0);
+    CHECK_EQ(step_link(l, 0, 1, true), 2); // notes only
+    CHECK_EQ(step_link(l, 2, 1, true), 2);
+    CHECK_EQ(step_link({}, -1, 1), -1);
+    CHECK_EQ(step_link({}, -1, -1), -1);
+
+    // A tiny number takes taps 48 px around its centre; the nearest wins.
+    l.resize(2);
+    l[0].rects = {{100, 100, 10, 30}};
+    l[1].rects = {{140, 100, 10, 30}, {20, 140, 200, 30}};
+    CHECK_EQ(link_at(l, 105, 115, 48), 0);
+    CHECK_EQ(link_at(l, 85, 115, 48), 0);
+    CHECK_EQ(link_at(l, 80, 115, 48), -1);
+    CHECK_EQ(link_at(l, 122, 115, 48), 0);
+    CHECK_EQ(link_at(l, 128, 115, 48), 1);
+    CHECK_EQ(link_at(l, 200, 155, 48), 1); // its second line
+    CHECK_EQ(link_at(l, 225, 155, 48), -1);
+    CHECK_EQ(link_at({}, 1, 1, 48), -1);
+
+    Places p;
+    CHECK(p.empty() && p.pop().empty() && p.top().empty());
+    p.push("");
+    CHECK(p.empty());
+    for (int i = 0; i < 30; i++)
+        p.push(std::to_string(i));
+    CHECK_EQ(p.size(), Places::MAX);
+    CHECK_EQ(p.top(), "29");
+    CHECK_EQ(p.pop(), "29");
+    for (size_t i = 0; i + 2 < Places::MAX; i++)
+        p.pop();
+    CHECK_EQ(p.pop(), "10"); // the oldest were forgotten
+    CHECK(p.empty());
+}
+
+TEST(input_right_stick) {
+    Input in;
+    std::vector<InputEvent> out;
+    in.inject_right_stick(0.4f, 0, 0, out);
+    CHECK(out.empty()); // not far enough
+    in.inject_right_stick(0.9f, 0, 10, out);
+    CHECK(out.size() == 1 && out[0].action == Action::LinkNext && !out[0].repeat);
+    in.inject_right_stick(0.4f, 0.1f, 20, out); // still held
+    CHECK_EQ(out.size(), 1u);
+    in.tick(10 + Input::REPEAT_DELAY_MS, out);
+    CHECK(out.size() == 2 && out[1].action == Action::LinkNext && out[1].repeat);
+    out.clear();
+    in.inject_right_stick(0, 0, 500, out);
+    in.tick(2000, out);
+    CHECK(out.empty() && in.next_due(2000) < 0);
+    in.inject_right_stick(0.1f, -0.8f, 2010, out); // up: the previous one
+    CHECK(out.size() == 1 && out[0].action == Action::LinkPrev);
+    in.inject_right_stick(0, 0.8f, 2020, out); // straight to the other side
+    CHECK(out.size() == 2 && out[1].action == Action::LinkNext);
+    // Held near a diagonal, between "next" and "previous": one of them.
+    in.inject_right_stick(0, 0, 2021, out);
+    out.clear();
+    for (int i = 0; i < 20; i++)
+        in.inject_right_stick(i % 2 ? 0.58f : 0.60f, i % 2 ? -0.60f : -0.58f, 2022, out);
+    CHECK_EQ(out.size(), 1u);
+    in.inject_right_stick(0.2f, -0.9f, 2023, out); // round to the other one
+    CHECK(out.size() == 2 && out[0].action == Action::LinkNext && out[1].action == Action::LinkPrev);
+    in.inject_right_stick(0, 0, 2024, out);
+    CHECK(Input::key_action(SDLK_N, SDL_KMOD_NONE) == Action::LinkNext);
+    CHECK(Input::key_action(SDLK_N, SDL_KMOD_LSHIFT) == Action::LinkPrev);
+    CHECK(action_from_name("linknext") == Action::LinkNext);
+    // The left stick is its own.
+    out.clear();
+    in.inject_stick_x(0.9f, 2030, out);
+    CHECK(out.size() == 1 && out[0].action == Action::Right);
+}
+
+// tests/make-hostile-epubs.py's notes.epub: every kind of note met in real
+// books opens with its own text, and nothing else is taken for one.
+TEST(links_notes_book) {
+    const char* dir = test_env("DECKREADER_TEST_HOSTILE_DIR");
+    const char* fonts = test_env("DECKREADER_TEST_FONTS");
+    const char* data = test_env("DECKREADER_TEST_ENGINE_DATA");
+    if (!dir || !fonts || !data) {
+        std::fprintf(stderr, "  (skipped links_notes_book: set DECKREADER_TEST_HOSTILE_DIR/_FONTS/_ENGINE_DATA)\n");
+        return;
+    }
+    CHECK(engine::init(fonts, data, temp_dir()));
+    struct Want {
+        const char* text;
+        PageLink::Kind kind;
+        std::vector<std::string> note; // or the address
+    };
+    const std::vector<Want> wants = {
+        {"1", PageLink::Note, {"The marked note."}},
+        {"2", PageLink::Note, {"The plain note.", "Its second paragraph."}},
+        {"[3]", PageLink::Note, {"The note after it."}},
+        {"*", PageLink::Note, {"The anchor's note, in italics."}},
+        {"(a)", PageLink::Note, {"The list's note.", "It goes on."}},
+        {"7", PageLink::Note, {"The table's note."}},
+        {"see below", PageLink::Note, {"The aside's note."}},
+        {"without a number", PageLink::Note, {"The aside's note."}},
+        {"to another chapter", PageLink::Jump, {}},
+        {"II", PageLink::Jump, {}},
+        {"12", PageLink::Jump, {}},
+        {"a site", PageLink::Web, {"https://example.org/a?b=c"}},
+        {"someone", PageLink::Web, {"mailto:someone@example.org"}},
+    };
+    // Twice: the second time from crengine's cache.
+    for (int pass = 0; pass < 2; pass++) {
+        Book b;
+        std::string err;
+        CHECK(b.open(std::string(dir) + "/notes.epub", &err));
+        ReaderSettings s;
+        CHECK(b.configure(s, 1280, 800, 1.0f));
+        std::vector<PageLink> all;
+        for (int page = 0; page < b.page_count(); page += b.pages_per_screen()) {
+            b.go_to_page(page);
+            for (PageLink& l : b.links()) {
+                CHECK(!l.rects.empty());
+                for (const LinkRect& r : l.rects)
+                    CHECK(r.x >= 0 && r.y >= 0 && r.x + r.w <= 1280 && r.y + r.h <= 800);
+                all.push_back(std::move(l));
+            }
+        }
+        CHECK(all.size() >= wants.size());
+        for (size_t i = 0; i < wants.size() && i < all.size(); i++) {
+            const Want& w = wants[i];
+            const PageLink& l = all[i];
+            if (l.text != w.text || l.kind != w.kind) {
+                std::printf("  link %zu: \"%s\" kind %d, not \"%s\" kind %d\n", i, l.text.c_str(), l.kind, w.text, w.kind);
+                CHECK(false);
+                continue;
+            }
+            if (w.kind == PageLink::Web) {
+                CHECK_EQ(l.target, w.note[0]);
+            } else if (w.kind == PageLink::Note) {
+                const NoteText n = b.note(l.target, l.text);
+                if (n.paragraphs != w.note || n.more) {
+                    std::printf("  the note of \"%s\":", w.text);
+                    for (const std::string& t : n.paragraphs)
+                        std::printf(" [%s]", t.c_str());
+                    std::printf("\n");
+                    CHECK(false);
+                }
+            }
+        }
+        // Links back to the text are jumps, not notes.
+        for (size_t i = wants.size(); i < all.size(); i++)
+            CHECK(all[i].kind == PageLink::Jump);
+        // A jump and the way back, with one page and two on the screen, and
+        // at another text size in between.
+        for (int pages : {2, 1}) {
+            s.pages = pages;
+            s.font_size = 24;
+            b.configure(s, 1280, 800, 1.0f);
+            b.go_to_page(0);
+            const std::string from = b.position(), to = b.target_position(all[8].target);
+            CHECK(!to.empty() && b.go_to_position(to));
+            const int there = b.current_page();
+            CHECK(there > 0 && there % b.pages_per_screen() == 0);
+            CHECK(b.page_of_position(to) >= there && b.page_of_position(to) < there + b.pages_per_screen());
+            s.font_size = 34;
+            b.configure(s, 1280, 800, 1.0f);
+            CHECK(b.go_to_position(from));
+            CHECK_EQ(b.current_page(), 0);
+        }
+        CHECK(b.target_position("no such id").empty());
+        CHECK(b.note("no such id", "1").paragraphs.empty());
+    }
+    engine::shutdown();
+}
+
+// The fourth audit's books (ISSUES.md, v0.5.0; D39).
+TEST(audit_v5_notes) {
+    const char* dir = test_env("DECKREADER_TEST_HOSTILE_DIR");
+    const char* fonts = test_env("DECKREADER_TEST_FONTS");
+    const char* data = test_env("DECKREADER_TEST_ENGINE_DATA");
+    if (!dir || !fonts || !data) {
+        std::fprintf(stderr, "  (skipped audit_v5_notes: set DECKREADER_TEST_HOSTILE_DIR/_FONTS/_ENGINE_DATA)\n");
+        return;
+    }
+    CHECK(engine::init(fonts, data, temp_dir()));
+    struct Want {
+        const char* text;
+        PageLink::Kind kind;
+        std::vector<std::string> note; // or the address
+    };
+    const std::vector<Want> wants = {
+        {"1", PageLink::Note, {"The first.", "It goes on."}},
+        {"2", PageLink::Note, {"The second."}},
+        {"3", PageLink::Note, {"A list:", "Item A", "Item B", "And the end."}},
+        {"4", PageLink::Note, {"The hidden note.", "All of it."}},
+        {"5", PageLink::Note, {"The headed note."}},
+        {"6", PageLink::Note, {"The sixth."}},
+        {"7", PageLink::Note, {"Seven", "The note under its heading."}},
+        {"8", PageLink::Note, {"The eighth."}},
+        {"spaces", PageLink::Web, {"https://example.org"}},
+        {"with a body", PageLink::Web, {"mailto:a@example.org?body=https://example.org"}},
+    };
+    Book b;
+    std::string err;
+    CHECK(b.open(std::string(dir) + "/notes2.epub", &err));
+    CHECK(b.configure(ReaderSettings{}, 1280, 800, 1.0f));
+    std::vector<PageLink> all;
+    for (int page = 0; page < b.page_count(); page += b.pages_per_screen()) {
+        b.go_to_page(page);
+        for (PageLink& l : b.links())
+            all.push_back(std::move(l));
+    }
+    CHECK_EQ(all.size(), wants.size());
+    for (size_t i = 0; i < wants.size() && i < all.size(); i++) {
+        const Want& w = wants[i];
+        const NoteText n = all[i].kind == PageLink::Web ? NoteText{{all[i].target}, false}
+                                                        : b.note(all[i].target, all[i].text);
+        if (all[i].text != w.text || all[i].kind != w.kind || n.paragraphs != w.note || n.more) {
+            std::printf("  link \"%s\", kind %d, for \"%s\":", all[i].text.c_str(), all[i].kind, w.text);
+            for (const std::string& t : n.paragraphs)
+                std::printf(" [%s]", t.c_str());
+            std::printf("\n");
+            CHECK(false);
+        }
+    }
+    b.close();
+    engine::shutdown();
+}
+
+// A word wider than a line (an address in a note) is broken, not cut.
+TEST(audit_v5_wrap) {
+    const char* fonts = test_env("DECKREADER_TEST_FONTS");
+    if (!fonts) {
+        std::fprintf(stderr, "  (skipped audit_v5_wrap: set DECKREADER_TEST_FONTS)\n");
+        return;
+    }
+    TextRenderer t;
+    CHECK(t.load(std::string(fonts) + "/Inter-Regular.ttf", std::string(fonts) + "/Inter-Bold.ttf"));
+    std::string url = "https://example.org/";
+    for (int i = 0; i < 40; i++)
+        url += "a\xC3\xB1o" + std::to_string(i) + "-";
+    const std::vector<std::string> lines = t.wrap("See " + url + " and the rest.", 20, false, 300, 1000);
+    CHECK(lines.size() > 5 && lines[0] == "See");
+    std::string all;
+    for (const std::string& l : lines) {
+        CHECK(t.measure(l, 20, false) <= 300 && utf8_sanitize(l) == l);
+        all += l;
+    }
+    CHECK(starts_with(all, "See" + url));
+    CHECK(all.find("\xE2\x80\xA6") == std::string::npos && all.find("the rest.") != std::string::npos);
+    // The last line allowed has the rest, cut short; ordinary words as ever.
+    const std::vector<std::string> two = t.wrap(url, 20, false, 300, 2);
+    CHECK(two.size() == 2 && two[1].find("\xE2\x80\xA6") != std::string::npos);
+    CHECK(t.wrap("one two  three", 20, false, 300, 3) == std::vector<std::string>({"one two three"}));
+    CHECK(t.wrap("", 20, false, 300, 3).empty());
+    CHECK_EQ(t.wrap("abc", 20, false, 1, 10).size(), 3u); // a character at least
+}
+
+// A link that goes on from the left page to the right one is on both.
+TEST(audit_v5_spread) {
+    const char* dir = test_env("DECKREADER_TEST_HOSTILE_DIR");
+    const char* fonts = test_env("DECKREADER_TEST_FONTS");
+    const char* data = test_env("DECKREADER_TEST_ENGINE_DATA");
+    if (!dir || !fonts || !data) {
+        std::fprintf(stderr, "  (skipped audit_v5_spread: set DECKREADER_TEST_HOSTILE_DIR/_FONTS/_ENGINE_DATA)\n");
+        return;
+    }
+    CHECK(engine::init(fonts, data, temp_dir()));
+    Book b;
+    std::string err;
+    CHECK(b.open(std::string(dir) + "/links-spread.epub", &err));
+    CHECK(b.configure(ReaderSettings{}, 1280, 800, 1.0f));
+    CHECK_EQ(b.pages_per_screen(), 2);
+    int both = 0;
+    for (int page = 0; page < b.page_count(); page += 2) {
+        b.go_to_page(page);
+        std::vector<std::string> texts;
+        for (const PageLink& l : b.links()) {
+            CHECK(std::find(texts.begin(), texts.end(), l.text) == texts.end()); // once
+            texts.push_back(l.text);
+            bool left = false, right = false;
+            for (const LinkRect& r : l.rects)
+                (r.x + r.w / 2 < 640 ? left : right) = true;
+            both += left && right;
+        }
+    }
+    std::printf("  links on both pages of a screen: %d of %d screens\n", both, (b.page_count() + 1) / 2);
+    CHECK(both > 3);
+    b.close();
+    engine::shutdown();
+}
+
+// No screen takes long, whatever is on it.
+TEST(audit_v5_slow) {
+    const char* dir = test_env("DECKREADER_TEST_HOSTILE_DIR");
+    const char* fonts = test_env("DECKREADER_TEST_FONTS");
+    const char* data = test_env("DECKREADER_TEST_ENGINE_DATA");
+    if (!dir || !fonts || !data) {
+        std::fprintf(stderr, "  (skipped audit_v5_slow: set DECKREADER_TEST_HOSTILE_DIR/_FONTS/_ENGINE_DATA)\n");
+        return;
+    }
+    CHECK(engine::init(fonts, data, temp_dir()));
+    Book b;
+    std::string err;
+    CHECK(b.open(std::string(dir) + "/links-slow.epub", &err));
+    CHECK(b.configure(ReaderSettings{}, 1280, 800, 1.0f));
+    uint64_t slowest = 0;
+    for (int page = 0; page < b.page_count(); page += b.pages_per_screen()) {
+        b.go_to_page(page);
+        const uint64_t t0 = mono_ms();
+        const size_t n = b.links().size();
+        const uint64_t ms = mono_ms() - t0;
+        if (ms > slowest) {
+            slowest = ms;
+            std::printf("  page %d of %d: %zu links in %llu ms\n", page, b.page_count(), n,
+                        static_cast<unsigned long long>(ms));
+        }
+        if (page > 4 && page + 20 < b.page_count())
+            page += b.page_count() / 8 / 2 * 2; // a few of each kind
+    }
+    CHECK(slowest < 2000); // 16 s before, most of the rest crengine finding the page
+    b.close();
+    engine::shutdown();
+}
+
+// links-hostile.epub: nothing followed out of the book, nothing that takes
+// long or grows without end.
+TEST(links_hostile_book) {
+    const char* dir = test_env("DECKREADER_TEST_HOSTILE_DIR");
+    const char* fonts = test_env("DECKREADER_TEST_FONTS");
+    const char* data = test_env("DECKREADER_TEST_ENGINE_DATA");
+    if (!dir || !fonts || !data) {
+        std::fprintf(stderr, "  (skipped links_hostile_book: set DECKREADER_TEST_HOSTILE_DIR/_FONTS/_ENGINE_DATA)\n");
+        return;
+    }
+    CHECK(engine::init(fonts, data, temp_dir()));
+    Book b;
+    std::string err;
+    CHECK(b.open(std::string(dir) + "/links-hostile.epub", &err));
+    CHECK(b.configure(ReaderSettings{}, 1280, 800, 1.0f));
+    CHECK(b.page_count() > 20);
+    // Of the first file's links, only the ones to the file itself and to the
+    // link itself lead anywhere; the third is the second file's, beside it.
+    const std::vector<PageLink> first = b.links();
+    CHECK_EQ(first.size(), 3u);
+    for (const PageLink& l : first)
+        CHECK(l.kind == PageLink::Jump && starts_with(l.target, "_doc_fragment_") && !b.target_position(l.target).empty());
+    size_t most = 0;
+    uint64_t slowest = 0, slowest_note = 0;
+    bool huge = false;
+    for (int page = 0; page < b.page_count(); page += b.pages_per_screen()) {
+        b.go_to_page(page);
+        uint64_t t0 = mono_ms();
+        const std::vector<PageLink> links = b.links();
+        slowest = std::max(slowest, mono_ms() - t0);
+        most = std::max(most, links.size());
+        for (size_t i = 0; i < links.size(); i += links.size() > 10 ? 50 : 1) {
+            CHECK(links[i].kind != PageLink::Web && links[i].text.size() <= 256);
+            t0 = mono_ms();
+            const NoteText n = b.note(links[i].target, links[i].text);
+            slowest_note = std::max(slowest_note, mono_ms() - t0);
+            size_t size = 0;
+            for (const std::string& p : n.paragraphs)
+                size += p.size();
+            CHECK(size <= static_cast<size_t>(NOTE_MAX_CHARS) + 100);
+            huge = huge || n.more;
+        }
+    }
+    CHECK(huge);         // the 360,000-character note is cut
+    CHECK(most <= 200);  // of 4000 links in a paragraph
+    CHECK(most > 10);
+    std::printf("  hostile links: at most %zu on a screen, found in %llu ms, a note in %llu ms\n", most,
+                static_cast<unsigned long long>(slowest), static_cast<unsigned long long>(slowest_note));
+    CHECK(slowest < 1000 && slowest_note < 500);
+    b.close();
+    engine::shutdown();
+}
+
+// Every screen of the books in DECKREADER_TEST_BOOKS_DIR: what their links
+// are taken for, and that every note has a text and every jump a place.
+TEST(links_real_books) {
+    const char* dir = test_env("DECKREADER_TEST_BOOKS_DIR");
+    const char* fonts = test_env("DECKREADER_TEST_FONTS");
+    const char* data = test_env("DECKREADER_TEST_ENGINE_DATA");
+    if (!dir || !fonts || !data) {
+        std::fprintf(stderr, "  (skipped links_real_books: set DECKREADER_TEST_BOOKS_DIR/_FONTS/_ENGINE_DATA)\n");
+        return;
+    }
+    CHECK(engine::init(fonts, data, temp_dir()));
+    std::vector<DirEntry> files;
+    list_dir(dir, files);
+    for (const DirEntry& f : files) {
+        if (f.is_dir || !is_book_file(f.name))
+            continue;
+        Book b;
+        std::string err;
+        CHECK(b.open(path_join(dir, f.name), &err));
+        CHECK(b.configure(ReaderSettings{}, 1280, 800, 1.0f));
+        int notes = 0, jumps = 0, webs = 0, empty = 0, lost = 0, off = 0, cut = 0;
+        size_t longest = 0;
+        uint64_t slowest = 0;
+        for (int page = 0; page < b.page_count(); page += b.pages_per_screen()) {
+            b.go_to_page(page);
+            const uint64_t t0 = mono_ms();
+            const std::vector<PageLink> links = b.links();
+            slowest = std::max(slowest, mono_ms() - t0);
+            for (const PageLink& l : links) {
+                for (const LinkRect& r : l.rects)
+                    off += r.x < 0 || r.y < 0 || r.x + r.w > 1280 || r.y + r.h > 800 || r.w <= 0 || r.h <= 0;
+                if (l.kind == PageLink::Web) {
+                    webs++;
+                    continue;
+                }
+                const std::string to = b.target_position(l.target);
+                lost += to.empty() || b.page_of_position(to) < 0;
+                if (l.kind == PageLink::Jump) {
+                    jumps++;
+                    continue;
+                }
+                notes++;
+                const NoteText n = b.note(l.target, l.text);
+                size_t size = 0;
+                for (const std::string& s : n.paragraphs)
+                    size += s.size();
+                empty += n.paragraphs.empty();
+                cut += n.more;
+                longest = std::max(longest, size);
+            }
+        }
+        std::printf("  %.30s: %d notes (%d empty, %d cut, longest %zu), %d jumps, %d web; slowest screen %llu ms\n",
+                    f.name.c_str(), notes, empty, cut, longest, jumps, webs, static_cast<unsigned long long>(slowest));
+        CHECK_EQ(empty, 0);
+        CHECK_EQ(lost, 0);
+        CHECK_EQ(off, 0);
+    }
+    engine::shutdown();
 }
 
 // --- third audit (ISSUES.md, v0.3.1–v0.4.0; D38) -----------------------------------

@@ -111,8 +111,8 @@ Every screen (Library, Reader, Table of Contents, Settings) must be 100% operabl
 
 | Button | Library | Reader | Drawer menus |
 |---|---|---|---|
-| A | open / read | show or hide the HUD (DVP: A shows the playback overlay) | select |
-| B | back / quit at the start screen | close the HUD, else back to the library | close |
+| A | open / read | show or hide the HUD (DVP: A shows the playback overlay); open the highlighted note or link (D35) | select |
+| B | back / quit at the start screen | close the note, the highlight or the HUD; after following a link, go back (while "Back to page N" shows); else back to the library | close |
 | X | read from the start (DVP: play from start) | add or remove a bookmark | secondary action (e.g. delete bookmark) |
 | Y | sort (in folders); update the articles (on the Articles row) | cycle the color theme | — |
 | D-pad ↑↓ | move | previous / next chapter | move |
@@ -122,10 +122,11 @@ Every screen (Library, Reader, Table of Contents, Settings) must be 100% operabl
 | View (⧉) | book info (DVP: video info) | Table of Contents | — |
 | Menu (☰) | menu (update or stop updating articles, mark as read or unread (DVP: watched/unwatched), mark as read in wallabag, refresh, about, quit) | reading settings (mark as read in wallabag, about) | — |
 | Left stick | as the D-pad | **hold left/right to scrub** with a live page/chapter preview; up/down as the D-pad | as the D-pad |
+| Right stick | — | **highlight the notes and links** on the screen (right or down: the next one; left or up: the previous) (D35) | — |
 
-The Steam and "…" buttons stay with Steam. Keyboard keys match `DeckVideoPlayer`'s (arrows, Enter, Backspace, x, y, m, i, PgUp/PgDn, Home/End, Ctrl+Q).
+The Steam and "…" buttons stay with Steam. Keyboard keys match `DeckVideoPlayer`'s (arrows, Enter, Backspace, x, y, m, i, PgUp/PgDn, Home/End, Ctrl+Q); n and Shift+n are the next and previous link.
 
-- **Touchscreen / Trackpad (Secondary):** In the reader, tap the left/right screen zones or swipe horizontally to turn pages, and tap the center to toggle the HUD; in lists and menus, tap a row to open it. Drags are never taken as taps. (This deliberately differs from `DeckVideoPlayer`, which ignores taps, because a reader's tap zones are unambiguous.)
+- **Touchscreen / Trackpad (Secondary):** In the reader, tap the left/right screen zones or swipe horizontally to turn pages, tap a note's number or a link to open it, and tap the center to toggle the HUD; in lists and menus, tap a row to open it. Drags are never taken as taps. (This deliberately differs from `DeckVideoPlayer`, which ignores taps, because a reader's tap zones are unambiguous.)
 
 ### 5.2 SteamOS Lifecycle \& HUD
 

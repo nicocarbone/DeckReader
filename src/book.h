@@ -6,6 +6,7 @@
 #pragma once
 
 #include "canvas.h"
+#include "links.h"
 #include "settings.h"
 
 #include <memory>
@@ -91,6 +92,15 @@ public:
     int page_of_position(const std::string& xpointer);
     // 0..10000 for the current screen.
     int percent();
+
+    // Links (D35, book_links.cpp). The ones on the current screen that lead
+    // somewhere, in reading order.
+    std::vector<PageLink> links();
+    // The note a link leads to, as plain text; `marker` is the link's own
+    // text, its number. Empty if there is nothing to show.
+    NoteText note(const std::string& target, const std::string& marker);
+    // The place a link leads to, as position(). "" if it isn't in the book.
+    std::string target_position(const std::string& target);
 
     const std::vector<TocEntry>& toc() const { return toc_; }
     // Index of the TOC entry that contains `page` (-1 before the first).

@@ -207,6 +207,10 @@ not yet done as a whole.
     as read says it will be sent with the next update, and the next update
     with Wi-Fi on archives it. An article read on the phone disappears at
     the next update.
+13. Notes and links (D35): in a book with notes, the right stick highlights
+    them and A opens one; resting a thumb on the right stick or trackpad
+    highlights nothing by accident. A tap on a note's number opens it, and
+    taps at the edges still turn pages. After "Go to note", B goes back.
 
 ## 8. Gotchas
 

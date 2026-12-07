@@ -374,6 +374,12 @@ bool App::run_script_step() {
         input.inject_stick_x(static_cast<float>(std::atof(c.arg.c_str())), now_, out);
         for (const InputEvent& a : out)
             dispatch(a);
+    } else if (c.name == "rstick") {
+        std::vector<std::string> xy = split(c.arg, ',');
+        input.inject_right_stick(static_cast<float>(std::atof(xy[0].c_str())),
+                                 xy.size() > 1 ? static_cast<float>(std::atof(xy[1].c_str())) : 0.0f, now_, out);
+        for (const InputEvent& a : out)
+            dispatch(a);
     } else if (c.name == "tap") {
         std::vector<std::string> xy = split(c.arg, ',');
         if (xy.size() == 2)

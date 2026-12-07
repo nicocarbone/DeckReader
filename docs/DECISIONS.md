@@ -93,7 +93,9 @@ accelerating, 2 to 62 pages per second; a flick turns one screen); in lists
 it acts as the D-pad, as in DeckVideoPlayer. Taps work (reader zones,
 list rows), unlike DeckVideoPlayer, because a reader's tap zones are
 unambiguous. On the start screen Y does nothing except on the Articles
-row, where it updates the articles (D31); in folders it sorts.
+row, where it updates the articles (D31); in folders it sorts. The right
+stick, unused in DeckVideoPlayer, highlights the notes and links on the
+page (D35).
 
 ## D9. Bundled fonts only
 
@@ -790,94 +792,97 @@ none left out, about 14 s.
   removes it (D31). No new button: the menu, as in DeckVideoPlayer.
 
 
-## D35. Footnotes and links (proposed for v0.3.3, not built yet)
+## D35. Footnotes and links (v0.5.0)
 
-- **Why first among the reading-comfort items:** "links and footnotes
-  can't be followed" is the one limitation left from 0.1.0 that ordinary
-  books hit. Four of the nine sample books have notes, 1,253 note links
-  in all, every one pointing to an endnotes file. Only one marks them up
-  (`epub:type="noteref"`); the others are plain numbers that link to the
-  note.
-- **Which links:** every link on the screen that points inside the book.
+- **Why:** "links and footnotes can't be followed" was the one limitation
+  left from 0.1.0 that ordinary books hit. Four of the nine sample books
+  have notes, nearly all plain numbers that link to the end of the book or
+  of the chapter; only one book marks them up (`epub:type="noteref"`).
+- **Which links:** the ones on the screen that lead somewhere in the book.
   crengine merges an EPUB's files into one document and rewrites
-  `file.xhtml#id` to `#id`, so the target is found with `getNodeById`.
-  A link is a **note** when it is marked (`epub:type="noteref"`,
-  `role="doc-noteref"`), when its target is marked (`epub:type` footnote,
-  endnote, rearnote or note; `role="doc-footnote"`, `doc-endnote`;
-  `<aside>`), or, the common case, when its text is a short marker: up to
-  four characters of digits, letters, roman numerals, `*`, `†`, `‡` or
-  `§`, with or without brackets or `<sup>`. Any other link is a **jump**.
-  Web links (`http:`, `mailto:`) are never opened: there is no browser in
-  Game Mode, and the network is used only on request (D31). They show
-  their address instead.
-- **Controller: the right stick**, which is unused in the reader (and in
+  `file.xhtml#id` to `#id`, so the target is found by its id. Web links
+  are never opened (no browser in Game Mode; the network only on request,
+  D31): they show their address.
+- **A note or a jump?** A note opens in the panel; a jump goes there. A
+  link is a **note** when
+  - it is marked (`epub:type="noteref"`, `role="doc-noteref"`), or leads
+    to or into a marked note (`footnote`, `endnote`, `rearnote`, `<aside>`,
+    the ARIA roles), or
+  - it looks like a note's number (`is_note_marker`: "12", "[3]", "(a)",
+    "iv", "\*", "††", "[note 1]") and has words around it in its
+    paragraph. A number alone in its paragraph is an entry in a list of
+    chapters or pages: one sample book has a contents list of bare
+    numbers, another a list of 328 pages;
+  - and, in both cases, it doesn't lead to the start of a file, nor,
+    unless marked as a reference, to a heading or a section that begins
+    with one (a chapter "III"), nor backwards: notes come after the text,
+    so a number that leads back is the note's link to the text.
+
+  On every screen of the nine books: 687 notes, each with a text, and
+  1,112 jumps, none of them lost; at most 5 ms for a screen.
+- **A note's text** (`Book::note`), plain, in paragraphs, up to 2,000
+  characters ("Go to note" shows the rest):
+  - A block of its own (a list item, an aside, a div) is the whole note.
+  - An anchor in a paragraph, a paragraph or a heading is where the note
+    begins: the paragraphs after it are added up to the next note (one
+    that begins with a link, or with a number and has an id in it, around
+    it or just before it), a heading, the next list item or the end of
+    the file. A list inside the note is part of it.
+  - A note hidden in the text (`display: none`) is read all the same.
+  - The note's own number and the links back ("↩", "Back", "<<") go.
+- **Controller: the right stick**, unused in the reader (and in
   DeckVideoPlayer), so no button changes meaning (D8):
-  - Pushing it highlights the first link on the screen, with a teal pill
-    behind it. Right or down moves to the next link, left or up to the
-    previous one, in reading order (left page, then right).
-  - **A opens the highlighted link.** With nothing highlighted, A shows
-    the overlay as before.
-  - **B removes the highlight**: B dismisses what is on screen first, as
-    DeckVideoPlayer's D63 asks. Turning the page also removes it.
-  - **The overlay hint bar** adds the right stick glyph with "Notes" only
-    when the screen has links.
-  - **Keyboard:** `n` for the next link and Shift+`n` for the previous
-    one; Enter opens the highlighted link.
-  - **Options set aside:**
-    - R3 (pressing the stick in) is a single action, so it can't pick one
-      note among several.
-    - A "Notes" item in the reading menu takes three presses, for
-      something done many times a chapter.
-    - The D-pad, A, B, X, Y and the bumpers already have reader meanings.
-- **Touch:** a tap on a link opens it. The tap area is at least 48 units
-  square, because superscript markers are tiny. Taps elsewhere keep the
-  page-turn and overlay zones.
-- **Opening a note shows it in a panel** at the bottom of the screen,
-  without moving the page:
-  - It uses the interface look (dark panel, Inter) and takes at most 40%
-    of the height. D-pad up and down scroll a long note.
-  - The right stick moves to the next or previous link and the panel
-    follows, so the notes on a screen can be read in a row.
-  - A ("Go to note") jumps to the note in the book. B closes the panel.
-  - **Where the text comes from:** the target element. When the target is
-    an empty or inline anchor, it is the block that holds it, plus the
-    following blocks up to the next note's target or a heading. The
-    back-link and the leading number are dropped.
-  - The text is plain, in paragraphs, up to 2,000 characters. "Go to
-    note" shows the rest.
-- **Jumps and "Go to note"** move the reader to the target and push the
-  place they left onto a back stack, kept as XPointers (never pages; up
-  to 20 places):
-  - While the stack isn't empty, a pill shows "B Back to page N" at the
-    bottom of the screen. B goes back there before it does its usual
-    return to the library. Page turns keep the stack, so a referenced
-    section can be read before going back.
-  - The stack isn't saved: the saved position is where the reader is
-    (D6).
-- **Safety (D5, D22):** links are book input.
-  - Only `#id` targets are followed, by our own code. crengine's
-    `goLink` is never called: for a link without `#` it opens another
-    file from the archive or the disk and replaces the document.
-  - Each screen's link list, the note text (characters and blocks) and
-    the back stack all have limits.
-  - Hostile fixtures cover: links to missing ids, links to themselves,
-    loops, huge notes and `../` file links.
-- **Not now:**
-  - In-page footnotes, printed at the bottom of the page through
-    crengine's `-cr-hint: footnote-inpage`, as KOReader does. They only
-    work for books that mark their notes, which is one of the nine. They
-    also change the pagination and move text away from where it was
-    written. This could be a setting later.
-  - Notes in the book's own style (italics, pictures), by rendering the
-    fragment through crengine. To do only if plain text proves too poor.
-- **Tests:**
-  - Unit tests for the marker heuristic, the note text and the back
-    stack, on generated EPUBs: notes marked up, plain numbers to an
-    endnotes file, and notes in the same file.
-  - A `rstick:` command for headless scripts.
-  - Screenshots at both sizes, then the Deck.
-- **When built, update:** D8, REQUIREMENTS §5.1 (a right stick row; A in
-  the reader), the README controls and the hint bars.
+  - Right or down highlights the next link, left or up the previous one,
+    in reading order; the first push, the first link (the last, going
+    back), and later ones go on from the last link opened on the screen.
+    A pill at the bottom says what A does ("Note", "Go there", "Show the
+    address").
+  - **A opens the highlighted link.** With none, A shows the overlay.
+  - **B removes the highlight** (what is on screen first, DeckVideoPlayer
+    D63); so does turning the page.
+  - **The overlay** adds the right stick with "Notes" (or "Links") only
+    when the screen has them.
+  - **Keyboard:** `n` and Shift+`n`; Enter opens.
+  - **Options set aside:** R3 (one action, can't pick among several), a
+    "Notes" item in the menu (three presses), the other buttons (taken).
+- **Touch:** a tap on a link opens it; the tap area is at least 48 units
+  square. Taps elsewhere keep the page-turn and overlay zones.
+- **The panel** shows the note without moving the page, in the interface's
+  look, at most 40% of the height: at the bottom, or at the top when the
+  bottom would cover the link. D-pad up and down scroll. The right stick
+  goes to the next note on the screen and the panel follows. A goes to the
+  note in the book, B closes the panel and the highlight together.
+- **Jumps and "Go to note"** remember the place they left (an XPointer,
+  never a page; up to 20):
+  - While there is one, a small pill in the bottom margin says "B Back to
+    page N", and B goes back there before it does its usual return to the
+    library. Page turns keep it, so a section can be read before going
+    back. The pill is there whenever B means that.
+  - Getting back by other means (page turns, the contents, the note's own
+    link back) forgets the place: there is nothing to go back to.
+  - They aren't saved: the saved position is where the reader is (D6).
+- **Safety (D5, D22):** links are book input. Only ids inside the document
+  are followed, by our own code; crengine's `goLink`, which for a link
+  without `#` opens another file from the archive or the disk, is never
+  called. Limits: 200 links and 300 ms for a screen, nodes, depth and
+  characters for a note. Only the part of a link on the screen is measured
+  (one may wrap the whole book), with our own `line_rects` (D39).
+  `links-hostile.epub` has links to
+  nowhere, to themselves and out of the book, 4,000 links in a paragraph,
+  a 360,000-character note and deep nesting.
+- **Notes at the foot of the page:** the proposal left crengine's in-page
+  footnotes for later, but they have been on since 0.1.0: its stock
+  stylesheet sets `-cr-hint: footnote-inpage` on marked notes (and on
+  `class="footnote"` or `"note"`), so those books print their notes under
+  the text. Kept: it is what their readers have seen, and the panel works
+  there too.
+- **Tests:** the rules (`links_markers`, `links_step_and_tap`), the stick,
+  generated books with every kind of note met and hostile ones, and every
+  screen of the sample books when they are there. `rstick:` in headless
+  scripts.
+- **Not now:** notes in the book's own style (italics, formulas, pictures),
+  by rendering the fragment through crengine, if plain text proves too
+  poor: "eⁱˣ" reads "eix" in the panel.
 
 ## D36. Math in articles: TeX to MathML (v0.3.2)
 
@@ -1094,7 +1099,7 @@ none left out, about 14 s.
   virtual: an article in two lists is one file, with one reading
   position, shown in both. Real folders would have meant two copies and
   two positions. The format is the source's, not Wikipedia's: feeds
-  (v0.6) can use it for a folder per feed.
+  (v0.7) can use it for a folder per feed.
 - **Sync** as in D31: the newest `max_articles` entries of each list
   read (per list since the folders: a total of 50 would have left the
   owner's 2018 topic lists empty, behind 2026's "Saved"); new ones
@@ -1122,7 +1127,7 @@ none left out, about 14 s.
 - **Code:** what wallabag and Wikipedia share moved out of `wallabag.cpp`
   into `articlesync.*`: the entries and the plan, the pictures, saving
   the book, and the thread (`SyncWorker` now runs any job). `Articles`
-  serves either source. The feeds of v0.6 will be a third.
+  serves either source. The feeds of v0.7 will be a third.
 - **Tests:** the lists and entries answers, paging, errors, the project
   check, the ids, the choice of articles, the cleaning on a page shaped
   like Parsoid's (and, with `DECKREADER_TEST_WIKI_PAGES`, on real saved
@@ -1244,3 +1249,59 @@ kept, each starting with its text.
 - **V4-OPT-4** (books marked as read never opened are the first to go
   past 5,000 books): losing a check mark at that size is minor; not
   worth a second timestamp.
+
+## D39. Fourth audit (ISSUES.md, Gemini, v0.5.0) reviewed
+
+The footnotes and links (D35), before their release. Each claim was first
+reproduced with a test where one could be written; 1814 unit checks after
+(1561 before). On the nine sample books nothing changed but a web link
+more: 687 notes, 1,112 jumps, at most 6 ms for a screen.
+
+**Fixed**
+
+- **V5-SEC-1**: worse than reported. crengine's `getSegmentRects`
+  measures a link of several lines character by character, and looks
+  through the whole paragraph for each one: a screen of a 60,000-word
+  paragraph that is all one link took **16 s**. Our `line_rects` finds the
+  end of each line by halves, and stops at the 300 ms limit, as does the
+  walk that finds the links (`find_links`, in place of crengine's
+  `forEach`, which can't be stopped). What is left there, under 2 s on
+  the dev PC, is crengine finding what a page holds, which its page turns pay as well.
+  `links-slow.epub` has it.
+- **V5-SEC-2**: spaces around an address go; "mailto:" counts only at the
+  start (after the folder crengine adds) and stays in the target, which
+  tells an e-mail address from a web one. They were only ever shown.
+- **V5-BUG-1**: both pages of a screen are searched as one, so a link that
+  goes on from the left page to the right one is highlighted and takes
+  taps on both.
+- **V5-BUG-2**: with a note open, the left stick only scrolls it; a
+  slanted push turned the page and closed the note. The right stick and
+  taps don't pick links while the left stick turns pages.
+- **V5-BUG-3**: a note no longer takes in the next one when that one's id
+  is on a wrapper or an empty anchor before it, nor leaves out its own
+  list; a hidden note (`display: none`) showed the text after it instead.
+- **V5-BUG-4**: the right stick keeps the axis it was pushed on until let
+  go. Held up and to the right, it alternated between next and previous.
+- **V5-BUG-5**: with a large `ui_scale`, what doesn't fit in the panel's
+  title line goes (the count, then "Next", then "Scroll"). Words wider
+  than a line go on in the next one (`TextRenderer::wrap`): a long
+  address lost its end to "…".
+- **V5-BUG-6**: a link that began on an earlier page is found also when
+  the page starts with a picture.
+- **V5-BUG-7**: a reference marked as such opens its note even if the
+  note begins with a heading.
+- **V5-BUG-8**: a note cut at the node limit says so ("…"); a jump to
+  something hidden goes to the text shown after it; a place to go back to
+  that a new layout lost is forgotten (it would have said "Back to page
+  0"); the pill shows also while a new layout is pending.
+- **V5-OPT-2**: the note's lines are wrapped once.
+- **V5-TEST-1**: `audit_v5_*`, and the diagonal in `input_right_stick`.
+
+**Declined**
+
+- **V5-OPT-1**: a tap looks for links before it turns the page, once for
+  a screen. It takes at most 6 ms on the sample books, and the same links
+  serve the overlay and the stick; skipping it in the margins would need
+  the links' places to know that a tap isn't on one.
+- **V5-OPT-3**: the overlay's 4 MB stay while "Back to page N" shows, as
+  with a bookmark on the screen. Frames are still drawn only on change.

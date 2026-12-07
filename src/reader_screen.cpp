@@ -41,6 +41,9 @@ bool ReaderScreen::open(const std::string& path, bool from_start, std::string* e
     hud_ = false;
     scrubbing_ = false;
     relayout_at_ = 0;
+    clear_links();
+    links_page_ = -1;
+    back_.clear();
     app_.input.set_stick_scrub(true);
     save_position();
     app_.redraw();
@@ -55,6 +58,9 @@ void ReaderScreen::close() {
     drop_textures();
     book_.close();
     bookmark_pages_.clear();
+    clear_links();
+    links_page_ = -1;
+    back_.clear();
     app_.input.set_stick_scrub(false);
 }
 
@@ -246,7 +252,17 @@ bool ReaderScreen::idle_work() {
 // --- navigation -------------------------------------------------------------
 
 void ReaderScreen::show_page(int page) {
+    clear_links();
     book_.go_to_page(page);
+    forget_places();
+    save_position();
+    app_.redraw();
+}
+
+void ReaderScreen::go_to_place(const std::string& xpointer) {
+    clear_links();
+    book_.go_to_position(xpointer);
+    forget_places();
     save_position();
     app_.redraw();
 }
@@ -280,6 +296,255 @@ void ReaderScreen::chapter(int dir) {
     std::string title = book_.chapter_title_at(book_.current_page());
     if (!title.empty())
         app_.toast(title);
+}
+
+// --- links and notes (D35) ------------------------------------------------------
+
+const std::vector<PageLink>& ReaderScreen::screen_links() {
+    const int page = book_.is_open() ? book_.current_page() : -1;
+    if (page != links_page_) {
+        const uint64_t t0 = mono_ms();
+        links_ = page >= 0 ? book_.links() : std::vector<PageLink>();
+        links_page_ = page;
+        link_ = last_link_ = -1;
+        LOG_D("page %d: %zu links in %llu ms", page, links_.size(), static_cast<unsigned long long>(mono_ms() - t0));
+    }
+    return links_;
+}
+
+void ReaderScreen::clear_links() {
+    if (link_ >= 0 || note_.open)
+        app_.redraw();
+    link_ = -1;
+    note_ = NotePanel{};
+}
+
+void ReaderScreen::move_link(int dir) {
+    if (relayout_at_ || scrubbing_)
+        return; // the pages are about to change
+    const std::vector<PageLink>& links = screen_links();
+    if (links.empty()) {
+        app_.toast("No links on this page");
+        return;
+    }
+    if (hud_)
+        show_hud(false); // it would cover some of them
+    // Goes on from the last one opened on this screen.
+    const int from = link_ >= 0 ? link_ : last_link_;
+    const int to = step_link(links, from, dir, note_.open);
+    if (to < 0)
+        return;
+    const bool moved = to != link_;
+    link_ = last_link_ = to;
+    if (note_.open && moved)
+        open_link(); // the panel follows
+    app_.redraw();
+}
+
+void ReaderScreen::open_link() {
+    if (link_ < 0 || link_ >= static_cast<int>(screen_links().size()))
+        return;
+    const PageLink link = links_[static_cast<size_t>(link_)];
+    last_link_ = link_;
+    note_ = NotePanel{};
+    if (link.kind == PageLink::Web) {
+        const bool mail = starts_with(to_lower(link.target), "mailto:");
+        note_.title = mail ? "E-mail address" : "Web address";
+        std::string shown = link.target.substr(mail ? 7 : 0);
+        if (shown.size() > 600)
+            shown = shown.substr(0, utf8_prev(shown, 600)) + "\xE2\x80\xA6";
+        note_.paragraphs = {shown};
+        note_.open = true;
+    } else if (link.kind == PageLink::Note) {
+        NoteText note = book_.note(link.target, link.text);
+        if (note.paragraphs.empty()) {
+            jump(link.target); // a picture, or nothing: there it can be seen
+            return;
+        }
+        const std::string number = note_marker_core(link.text);
+        note_.title = number.empty() ? std::string("Note") : "Note " + number;
+        note_.paragraphs = std::move(note.paragraphs);
+        if (note.more)
+            note_.paragraphs.back() += "\xE2\x80\xA6";
+        note_.open = true;
+    } else {
+        jump(link.target);
+        return;
+    }
+    if (hud_)
+        show_hud(false);
+    app_.redraw();
+}
+
+bool ReaderScreen::handle_note(const InputEvent& e) {
+    switch (e.action) {
+    case Action::Up:
+        note_.scroll = std::max(0, note_.scroll - 2);
+        return true;
+    case Action::Down:
+        note_.scroll = std::min(note_.max_scroll, note_.scroll + 2);
+        return true;
+    case Action::Confirm: // "Go to note"
+        if (link_ >= 0 && links_[static_cast<size_t>(link_)].kind != PageLink::Web)
+            jump(std::string(links_[static_cast<size_t>(link_)].target));
+        return true;
+    case Action::Back:
+        clear_links();
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool ReaderScreen::on_screen(const std::string& xpointer) {
+    const int page = book_.page_of_position(xpointer), cur = book_.current_page();
+    return page >= cur && page < cur + book_.pages_per_screen();
+}
+
+// Back by other means (page turns, the contents): nothing to go back to.
+// Nor when the place is lost (the book's own styles on or off).
+void ReaderScreen::forget_places() {
+    while (!back_.empty() && (on_screen(back_.top()) || book_.page_of_position(back_.top()) < 0))
+        back_.pop();
+}
+
+void ReaderScreen::jump(const std::string& target) {
+    const std::string to = book_.target_position(target);
+    clear_links();
+    if (to.empty() || book_.page_of_position(to) < 0) {
+        app_.toast("This link leads nowhere");
+        return;
+    }
+    if (on_screen(to)) {
+        app_.toast("It is on this screen");
+        return;
+    }
+    const std::string from = book_.position();
+    book_.go_to_position(to);
+    // A link back to where one came from is going back.
+    if (!back_.empty() && on_screen(back_.top()))
+        forget_places();
+    else
+        back_.push(from);
+    save_position();
+    app_.redraw();
+}
+
+void ReaderScreen::go_back() {
+    const std::string to = back_.pop();
+    if (!to.empty())
+        go_to_place(to);
+}
+
+bool ReaderScreen::tap_link(float x, float y) {
+    if (hud_ || relayout_at_ || scrubbing_)
+        return false;
+    const int i = link_at(screen_links(), x, y, 48 * app_.page_unit());
+    if (i < 0)
+        return false;
+    link_ = i;
+    open_link();
+    return true;
+}
+
+// The highlight: a tint and an outline over each line of the link.
+void ReaderScreen::draw_link(Ui& ui) {
+    const float s = ui.scale();
+    for (const LinkRect& r : links_[static_cast<size_t>(link_)].rects) {
+        const float min_w = 22;
+        const float w = std::max(r.w / s + 8, min_w), h = r.h / s;
+        const float x = (r.x + r.w / 2.0f) / s - w / 2, y = r.y / s;
+        ui.rect(x, y, w, h, ui.col(ui.theme.accent, 0.35f), 7);
+        ui.stroke(x, y, w, h, ui.col(ui.theme.accent), 7, 2);
+    }
+}
+
+void ReaderScreen::draw_note(Ui& ui) {
+    const UiTheme& th = ui.theme;
+    const float size = 20, line_h = 30, pad = 28, head = 58, foot = 18, edge = 16;
+    const float w = std::min(ui.W() - 2 * edge, 1080.0f), x = (ui.W() - w) / 2;
+    std::vector<std::string>& lines = note_.lines;
+    if (lines.empty())
+        for (const std::string& p : note_.paragraphs) {
+            if (!lines.empty())
+                lines.emplace_back();
+            for (std::string& l : ui.wrap(p, size, false, w - 2 * pad - 14, 1000))
+                lines.push_back(std::move(l));
+        }
+    const int n = static_cast<int>(lines.size());
+    const int fit = std::max(1, static_cast<int>((ui.H() * 0.4f - head - foot) / line_h));
+    const int rows = std::min(n, fit);
+    note_.max_scroll = std::max(0, n - rows);
+    note_.scroll = std::clamp(note_.scroll, 0, note_.max_scroll);
+    const float h = head + rows * line_h + foot;
+    // At the bottom, or at the top when that would cover the link.
+    float y = ui.H() - h - edge;
+    if (link_ >= 0)
+        for (const LinkRect& r : links_[static_cast<size_t>(link_)].rects)
+            if ((r.y + r.h) / ui.scale() > y - 4) {
+                y = edge;
+                break;
+            }
+    ui.rect(x, y, w, h, ui.col(th.panel), 18);
+    ui.stroke(x, y, w, h, ui.col(th.panel2), 18, 1.5f);
+
+    const float cy = y + head / 2 + 2;
+    float tx = x + pad + ui.text(x + pad, cy, note_.title, 18, ui.col(th.accent), true, ALIGN_LEFT, w * 0.3f);
+    int notes = 0, nth = 0;
+    for (size_t i = 0; i < links_.size(); i++)
+        if (links_[i].kind == PageLink::Note) {
+            notes++;
+            if (static_cast<int>(i) == link_)
+                nth = notes;
+        }
+    std::vector<Hint> hints;
+    if (notes > 1 && nth)
+        hints.push_back({Glyph::RStick, nth < notes ? "Next" : "Previous"});
+    if (note_.max_scroll)
+        hints.push_back({Glyph::DPad, "Scroll"});
+    const bool web = link_ >= 0 && links_[static_cast<size_t>(link_)].kind == PageLink::Web;
+    if (!web)
+        hints.push_back({Glyph::A, "Go to note"});
+    hints.push_back({Glyph::B, "Close"});
+    // With a large interface, what doesn't fit goes: the count, "Next",
+    // "Scroll".
+    auto room = [&] {
+        float left = x + w - pad - tx;
+        for (const Hint& i : hints)
+            left -= 26 + 10 + ui.text_w(i.label, 19) + 30;
+        return left;
+    };
+    while (room() < -10 && (hints[0].glyph == Glyph::RStick || hints[0].glyph == Glyph::DPad))
+        hints.erase(hints.begin());
+    if (notes > 1 && nth) {
+        const std::string count = strf("%d of %d on this screen", nth, notes);
+        if (14 + ui.text_w(count, 15) <= room())
+            ui.text(tx + 14, cy, count, 15, ui.col(th.dim));
+    }
+    ui.hints_inline(hints, x + w - pad, cy);
+
+    for (int i = 0; i < rows; i++)
+        ui.text(x + pad, y + head + (i + 0.5f) * line_h, lines[static_cast<size_t>(note_.scroll + i)], size,
+                ui.col(th.text, 0.94f));
+    if (note_.max_scroll) {
+        const float track = rows * line_h, bar = std::max(24.0f, track * rows / n);
+        ui.rect(x + w - 16, y + head + (track - bar) * note_.scroll / note_.max_scroll, 4, bar, ui.col(th.dim), 2);
+    }
+    // For taps.
+    note_.x = x / ui.W();
+    note_.w = w / ui.W();
+    note_.y = y / ui.H();
+    note_.h = h / ui.H();
+    note_.title_y = (y + head) / ui.H();
+    // As hints_inline lays them out, from the right; each takes half the
+    // space around it.
+    float left = x + w - pad + 15;
+    for (auto i = hints.rbegin(); i != hints.rend() && (i->glyph == Glyph::A || i->glyph == Glyph::B); ++i) {
+        left -= 26 + 10 + ui.text_w(i->label, 19) + 30;
+        (i->glyph == Glyph::A ? note_.go_x : note_.close_x) = left / ui.W();
+    }
+    if (web)
+        note_.go_x = note_.close_x;
 }
 
 // --- bookmarks ----------------------------------------------------------------
@@ -355,6 +620,7 @@ void ReaderScreen::settings_changed(bool layout) {
     app_.state.settings.clamp();
     app_.state.mark_dirty();
     if (layout) {
+        clear_links(); // they will be elsewhere
         // Laying a book out takes a moment: wait until the buttons rest.
         // "Updating pages" shows meanwhile (and during the layout itself).
         relayout_at_ = app_.now() + 250;
@@ -369,9 +635,12 @@ void ReaderScreen::relayout() {
     relayout_at_ = 0;
     if (!book_.is_open())
         return;
+    clear_links();
+    links_page_ = -1;
     if (book_.configure(app_.state.settings, app_.display.width(), app_.display.height(), app_.page_unit())) {
         invalidate_pages();
         refresh_bookmark_pages();
+        forget_places();
         save_position();
     }
     app_.redraw();
@@ -512,9 +781,7 @@ void ReaderScreen::open_bookmarks() {
             std::string xp = b.xpointer;
             it.activate = [this, xp] {
                 app_.close_menus();
-                book_.go_to_position(xp);
-                save_position();
-                app_.redraw();
+                go_to_place(xp);
             };
             it.secondary = [this, xp] {
                 BookState& s = app_.state.at(book_.path());
@@ -551,13 +818,30 @@ void ReaderScreen::show_hud(bool on) {
 void ReaderScreen::handle(const InputEvent& e) {
     if (!book_.is_open())
         return;
+    if (note_.open && handle_note(e)) {
+        app_.redraw();
+        return;
+    }
     switch (e.action) {
-    case Action::Confirm:
-        show_hud(!hud_);
+    case Action::LinkNext:
+        move_link(1);
         break;
-    case Action::Back:
-        if (hud_)
+    case Action::LinkPrev:
+        move_link(-1);
+        break;
+    case Action::Confirm:
+        if (link_ >= 0)
+            open_link();
+        else
+            show_hud(!hud_);
+        break;
+    case Action::Back: // what is on the screen first (D8)
+        if (link_ >= 0)
+            clear_links();
+        else if (hud_)
             show_hud(false);
+        else if (!back_.empty())
+            go_back();
         else
             app_.show_library();
         break;
@@ -597,15 +881,36 @@ void ReaderScreen::handle(const InputEvent& e) {
 }
 
 void ReaderScreen::tap(float fx, float fy) {
-    (void)fy;
     if (!book_.is_open())
         return;
+    if (note_.open) {
+        // The panel scrolls on, its "Go to note" goes there, outside closes it.
+        const bool inside = fx >= note_.x && fx < note_.x + note_.w && fy >= note_.y && fy < note_.y + note_.h;
+        const bool title = inside && fy < note_.title_y;
+        if (!inside || (title && fx >= note_.close_x))
+            clear_links();
+        else if (title && fx >= note_.go_x && link_ >= 0)
+            jump(std::string(links_[static_cast<size_t>(link_)].target));
+        else
+            note_.scroll = std::min(note_.max_scroll, note_.scroll + 4);
+        app_.redraw();
+        return;
+    }
+    if (tap_link(fx * app_.display.width(), fy * app_.display.height()))
+        return;
+    if (link_ >= 0)
+        clear_links();
     if (app_.cfg.tap_zones && fx < 0.3f)
         turn(-1);
     else if (app_.cfg.tap_zones && fx > 0.7f)
         turn(1);
     else
         show_hud(!hud_);
+}
+
+float ReaderScreen::scrub_x() const {
+    // In a menu or a note, up and down scroll: a slanted push isn't a turn.
+    return app_.top_menu() || note_.open ? 0.0f : app_.input.scrub_x();
 }
 
 void ReaderScreen::tick(uint64_t now) {
@@ -621,10 +926,11 @@ void ReaderScreen::tick(uint64_t now) {
     }
 
     // Left stick: hold to scrub, speed grows with the deflection.
-    float sx = app_.top_menu() ? 0.0f : app_.input.scrub_x();
+    const float sx = scrub_x();
     const int n = book_.page_count(), pps = book_.pages_per_screen();
     if (sx != 0.0f) {
         if (!scrubbing_) {
+            clear_links();
             scrubbing_ = true;
             // A flick turns one screen at once; holding keeps going.
             scrub_pos_ = std::clamp(book_.current_page() + (sx < 0 ? -pps : pps), 0, std::max(0, n - 1));
@@ -665,7 +971,7 @@ int64_t ReaderScreen::next_due(uint64_t now) const {
         consider(relayout_at_ > now ? static_cast<int64_t>(relayout_at_ - now) : 0);
     if (hud_)
         consider(clock_due_ > now ? static_cast<int64_t>(clock_due_ - now) : 0);
-    if (scrubbing_ || app_.input.scrub_x() != 0.0f)
+    if (scrubbing_ || scrub_x() != 0.0f)
         consider(33);
     return best;
 }
@@ -673,7 +979,8 @@ int64_t ReaderScreen::next_due(uint64_t now) const {
 // --- drawing ----------------------------------------------------------------------
 
 bool ReaderScreen::overlay_needed() const {
-    return book_.is_open() && (hud_ || scrubbing_ || relayout_at_ || bookmark_on_screen());
+    return book_.is_open() && (hud_ || scrubbing_ || relayout_at_ || link_ >= 0 || note_.open || !back_.empty() ||
+                               bookmark_on_screen());
 }
 
 void ReaderScreen::draw_overlay(Ui& ui) {
@@ -681,10 +988,24 @@ void ReaderScreen::draw_overlay(Ui& ui) {
         return;
     if (bookmark_on_screen() && !hud_)
         ui.icon_bookmark(ui.W() - 60, 0, 22, 34, ui.col(ui.theme.accent));
+    if (link_ >= 0 && links_page_ == book_.current_page())
+        draw_link(ui);
     if (hud_)
         draw_hud(ui);
     else if (scrubbing_)
         draw_scrub(ui);
+    else if (note_.open)
+        draw_note(ui);
+    else if (link_ >= 0) {
+        const PageLink::Kind kind = links_[static_cast<size_t>(link_)].kind;
+        ui.hint_pill({{Glyph::A, kind == PageLink::Note   ? "Note"
+                                 : kind == PageLink::Jump ? "Go there"
+                                                          : "Show the address"},
+                      {Glyph::B, "Cancel"}});
+    } else if (!back_.empty()) {
+        // B goes back while this shows.
+        ui.hint_pill({{Glyph::B, strf("Back to page %d", book_.page_of_position(back_.top()) + 1)}});
+    }
     if (relayout_at_) {
         const std::string msg = "Updating pages\xE2\x80\xA6";
         float w = ui.text_w(msg, 18) + 44, h = 44;
@@ -763,6 +1084,13 @@ void ReaderScreen::draw_hud(Ui& ui) {
                  {Glyph::Y, "Theme"},
                  {Glyph::View, "Contents"},
                  {Glyph::Menu, "Settings"}};
+    if (!hints.empty() && !scrubbing_ && !relayout_at_) {
+        const std::vector<PageLink>& links = screen_links();
+        const bool notes = std::any_of(links.begin(), links.end(),
+                                       [](const PageLink& l) { return l.kind == PageLink::Note; });
+        if (!links.empty())
+            hints.insert(hints.begin(), {Glyph::RStick, notes ? "Notes" : "Links"});
+    }
     // Hints take the right side; the details get what is left, if useful.
     float hints_w = 0;
     for (const Hint& h : hints)

@@ -52,6 +52,9 @@ look, same buttons, same installer.
   on a **Wikipedia** shelf, a folder for each reading list, with their
   pictures, formulas, references and sections as chapters. No wallabag
   needed.
+- **Footnotes on the page**: pick a note's number with the right stick (or
+  tap it) and read it in a panel without losing your place. Links inside
+  the book work too, and B takes you back.
 - **Contents, bookmarks, chapter jumps** with the D-pad, and a
   **left-stick scrub** through the whole book with a live preview.
 - **Status overlay** with chapter, pages, percentage, battery and clock
@@ -157,8 +160,8 @@ and reading positions are kept).
 
 | Button | Library | Reading |
 |---|---|---|
-| **A** | Open / read | Show or hide the status overlay |
-| **B** | Back (quit at the start screen) | Hide the overlay, else back to the library |
+| **A** | Open / read | Show or hide the status overlay; open the highlighted note or link |
+| **B** | Back (quit at the start screen) | Close what is on screen; after following a link, go back; else the library |
 | **X** | Read from the beginning | Bookmark this page (again to remove) |
 | **Y** | Sort by title, author, last read or newest; on Articles or Wikipedia: update them | Next theme |
 | **D-pad ← →**, **L1 / R1** | Page through the list | Previous / next page |
@@ -167,11 +170,12 @@ and reading positions are kept).
 | **View** | Book info | Contents |
 | **Menu** | Library menu (update articles, mark as read or unread, mark as read in wallabag, refresh, remove from recently read, about, quit) | Reading settings, bookmarks, mark as read in wallabag, about |
 | **Left stick** | Move | Hold left or right to scrub through the book |
-| **Touchscreen** | Tap a row | Tap the edges or swipe: page; tap the middle: overlay |
+| **Right stick** | — | Highlight the notes and links on the page, one by one |
+| **Touchscreen** | Tap a row | Tap the edges or swipe: page; tap the middle: overlay; tap a note or link: open it |
 
 The same buttons do the same things in Deck Video Player. A keyboard also
-works (arrows, Enter, Esc/Backspace, `x`, `y`, `m`, `i`, PgUp/PgDn,
-Home/End, Ctrl+Q to quit).
+works (arrows, Enter, Esc/Backspace, `x`, `y`, `m`, `i`, `n` for the next
+note or link, PgUp/PgDn, Home/End, Ctrl+Q to quit).
 
 ## Settings
 
@@ -253,12 +257,12 @@ Details in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Roadmap
 
-Next: footnotes in a popup, fallback fonts for Chinese, Japanese, Korean,
-Arabic and Hebrew, and the other formats the engine already reads (FB2,
-MOBI without DRM, TXT). Then newsletters and blogs by feed (Substack,
-Ghost, any RSS or Atom feed), and OPDS catalogues (Calibre-web, Kavita,
-Komga) to download books from your own server. See
-[docs/ROADMAP.md](docs/ROADMAP.md).
+Next: books downloaded from your Calibre library or another OPDS server
+(Calibre-web, Kavita, Komga). Then newsletters and blogs by feed (Substack,
+Ghost, any RSS or Atom feed), and whole wikis offline (Kiwix's files).
+Also planned: fallback fonts for Chinese, Japanese, Korean, Arabic and
+Hebrew, and the other formats the engine already reads (FB2, MOBI without
+DRM, TXT). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Questions
 
@@ -308,7 +312,6 @@ Komga) to download books from your own server. See
 - Tested by the developer on a Steam Deck OLED only; the full on-device
   checklist ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) §7) and battery
   measurements are still open.
-- Links and footnotes can't be followed yet.
 - Chinese, Japanese, Korean, Arabic and Hebrew text needs fonts that are
   not bundled yet.
 - Changing the font or text size lays out the whole book again: on a very

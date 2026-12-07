@@ -16,10 +16,19 @@ And small, well-formed books for rendering tests (D26):
   vs-without.epub    the same text without the variation selectors
   line-art.epub      one page holding a black-on-transparent PNG
   background-art.epub the same PNG as a CSS background image (D36)
+
+And books for the links and notes (D35):
+
+  notes.epub         notes marked up in every way met in real books, and
+                     links that look like notes but aren't
+  links-hostile.epub links that lead nowhere, to themselves, out of the
+                     book; a link around the whole book; a huge note; deep
+                     nesting; far too many links on a page
 """
 
 import base64
 import os
+import random
 import struct
 import sys
 import zipfile
@@ -61,6 +70,77 @@ def text_epub(path, paragraphs, images=()):
     items = "".join('<item id="i%d" href="%s" media-type="image/png"/>' % (i, n) for i, (n, _) in enumerate(images))
     epub(path, [("OEBPS/content.opf", OPF % items), ("OEBPS/toc.ncx", NCX), ("OEBPS/c.xhtml", chapter.encode())]
          + [("OEBPS/" + n, data) for n, data in images])
+
+
+def book_epub(path, chapters):
+    """A book of several files; `chapters` are (name, body HTML)."""
+    items = "".join('<item id="f%d" href="%s" media-type="application/xhtml+xml"/>' % (i, n)
+                    for i, (n, _) in enumerate(chapters))
+    spine = "".join('<itemref idref="f%d"/>' % i for i in range(len(chapters)))
+    opf = ('<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0" '
+           'unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Links</dc:title>'
+           '<dc:language>en</dc:language><dc:identifier id="id">deckreader-links</dc:identifier></metadata>'
+           '<manifest>%s</manifest><spine>%s</spine></package>' % (items, spine))
+    page = ('<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" '
+            'xmlns:epub="http://www.idpf.org/2007/ops"><head><title>T</title></head><body>%s</body></html>')
+    epub(path, [("OEBPS/content.opf", opf)] + [("OEBPS/" + n, (page % b).encode()) for n, b in chapters])
+
+
+# Each paragraph has one link; its text says what the link is for.
+NOTES_TEXT = """<h1>One</h1>
+<p>A marked reference<a epub:type="noteref" href="notes.xhtml#marked">1</a> in a sentence.</p>
+<p id="r2">A plain number<a href="notes.xhtml#plain"><sup>2</sup></a> in a sentence.</p>
+<p id="r3">A number in brackets<sup><a href="notes.xhtml#after">[3]</a></sup> in a sentence.</p>
+<p>An anchor in the note<a href="notes.xhtml#anchor">*</a> in a sentence.</p>
+<p id="r5">A list in the same file<a href="#item">(a)</a> in a sentence.</p>
+<p>A table of notes<a href="#cell">7</a> in a sentence.</p>
+<p>A word for a reference <a role="doc-noteref" href="notes.xhtml#aside">see below</a> in a sentence.</p>
+<p>A marked note <a href="notes.xhtml#aside">without a number</a> in a sentence.</p>
+<p>Words that lead <a href="two.xhtml#middle">to another chapter</a> in a sentence.</p>
+<p>A numeral that leads to a chapter <a href="two.xhtml">II</a> in a sentence.</p>
+<p><a href="two.xhtml#middle">12</a></p>
+<p>A place on the web, <a href="https://example.org/a?b=c">a site</a>, in a sentence.</p>
+<p>A letter to <a href="mailto:someone@example.org">someone</a> in a sentence.</p>
+<ol><li id="item"><p>The list's note.</p><p>It goes on.</p><p><a href="#r5">\u21a9</a></p></li>
+<li id="item2"><p>Not this one.</p></li></ol>
+<table><tr><td id="cell">7</td><td>The table's note.</td></tr><tr><td>8</td><td>Nor this one.</td></tr></table>
+"""
+NOTES_TWO = "<h1>Two</h1>" + "<p>%s</p>" % ("Some words to fill the page. " * 20) * 12 + \
+    '<p id="middle">The middle of the second chapter.</p>' + "<p>%s</p>" % ("And some more words. " * 20) * 6
+NOTES_NOTES = """<h1>Notes</h1>
+<aside epub:type="footnote" id="marked"><p>1. The marked note.</p></aside>
+<p id="plain"><a href="one.xhtml#r2">2</a>. The plain note.</p><p>Its second para\u00adgraph.</p>
+<p id="after"><a href="one.xhtml#r3">[3]</a> The note after it. <a href="one.xhtml#r3">Back</a></p>
+<p><a id="anchor"></a>* The anchor's note, <i>in italics</i>.</p>
+<h2>More</h2><p>Not a note.</p>
+<aside epub:type="footnote" id="aside"><p>The aside's note.</p></aside>
+"""
+
+# The fourth audit (D39): more ways to write notes. Each paragraph has one
+# link, as above.
+NOTES2_TEXT = """<h1>One</h1>
+<p>An anchor before the note<a href="notes.xhtml#before1">1</a> in a sentence.</p>
+<p>The one after it<a href="notes.xhtml#before2">2</a> in a sentence.</p>
+<p>A note with a list<a href="notes.xhtml#list">3</a> in a sentence.</p>
+<p>A hidden note<a epub:type="noteref" href="#hidden">4</a> in a sentence.</p>
+<p>A note with a heading<a epub:type="noteref" href="notes.xhtml#headed">5</a> in a sentence.</p>
+<p>A paragraph before a wrapped one<a href="notes.xhtml#wrap1">6</a> in a sentence.</p>
+<p>A heading for a note<a epub:type="noteref" href="notes.xhtml#heading">7</a> in a sentence.</p>
+<p>A hidden anchor<a href="notes.xhtml#nothing">8</a> in a sentence.</p>
+<p>A place on the web, <a href=" https://example.org ">spaces</a>, in a sentence.</p>
+<p>A letter <a href="mailto:a@example.org?body=https://example.org">with a body</a> in a sentence.</p>
+<p>Not a letter <a href="javascript:mailto:alert(1)">at all</a> in a sentence.</p>
+<aside epub:type="footnote" id="hidden" style="display: none"><p>The <i>hidden</i> note.</p><p>All of it.</p></aside>
+<p>Not a note, but the text after it.</p>
+"""
+NOTES2_NOTES = """<h1>Notes</h1>
+<div><a id="before1"></a><p>1. The first.</p><p>It goes on.</p><a id="before2"></a><p>2. The second.</p></div>
+<hr/><p id="list">3. A list:</p><ul><li>Item A</li><li>Item B</li></ul><p>And the end.</p>
+<hr/><aside epub:type="footnote" id="headed"><h3>Note 5</h3><p>The headed note.</p></aside>
+<hr/><p id="wrap1">6. The sixth.</p><div id="wrap2"><p>7. The seventh.</p></div>
+<h4 id="heading">Seven</h4><p>The note under its heading.</p>
+<h4>Eight</h4><div><span id="nothing" style="display: none"></span><p>8. The eighth.</p></div>
+"""
 
 
 def png_rgba(w, h, pixel):
@@ -138,6 +218,36 @@ def main():
                '\u00a0</div></body></html>' % art)
     epub(os.path.join(out, "background-art.epub"),
          [("OEBPS/content.opf", OPF % ""), ("OEBPS/toc.ncx", NCX), ("OEBPS/c.xhtml", chapter.encode())])
+    book_epub(os.path.join(out, "notes.epub"),
+              [("one.xhtml", NOTES_TEXT), ("two.xhtml", NOTES_TWO), ("notes.xhtml", NOTES_NOTES)])
+    book_epub(os.path.join(out, "notes2.epub"), [("one.xhtml", NOTES2_TEXT), ("notes.xhtml", NOTES2_NOTES)])
+    # Links that begin on one page and end on the next.
+    book_epub(os.path.join(out, "links-spread.epub"), [
+        ("one.xhtml", "".join('<p>%s <a href="two.xhtml">%s</a></p>' % ("w" * (i % 7), "Link %d is long. " % i * 12)
+                              for i in range(200))),
+        ("two.xhtml", "<p>Two.</p>")])
+    # What could take long on one screen (words that don't compress so well
+    # that the book is refused).
+    rnd = random.Random(1)
+    word = lambda: "".join(rnd.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(rnd.randint(2, 9)))
+    book_epub(os.path.join(out, "links-slow.epub"), [
+        ("hidden.xhtml", "<p>Words.</p>" + "".join('<a id="%s" href="#x"></a><b></b>' % word() for _ in range(30000)) +
+         '<p id="x">Words.</p>'),
+        ("long.xhtml", '<p><a href="end.xhtml#e">%s</a></p>' % " ".join(word() for _ in range(30000))),
+        ("spans.xhtml", '<p><a href="end.xhtml#e">%s</a></p>' % " ".join("<i>%s</i> %s" % (word(), word())
+                                                                   for _ in range(15000))),
+        ("end.xhtml", '<p id="e">The end.</p>'),
+    ])
+    book_epub(os.path.join(out, "links-hostile.epub"), [
+        ("nowhere.xhtml", "".join("<p>A sentence with a link<a %s>9</a> in it.</p>" % a for a in (
+            'href="#nowhere"', 'href="gone.xhtml#x"', 'href="../../../../etc/passwd"', 'href="file:///etc/passwd"',
+            'href="javascript:alert(1)"', 'href=""', 'href="#"', 'href="res://x"', 'id="here" href="#here"'))),
+        ("wrapped.xhtml", '<a href="deep.xhtml#deep">%s</a>' % ("<p>%s</p>" % ("All of it is a link. " * 30) * 300)),
+        ("many.xhtml", "<p>Words %s words.</p>" % ('<a href="deep.xhtml#huge">1</a> ' * 4000)),
+        ("deep.xhtml", '<p>Words<a href="#deep">1</a> and<a href="#huge">2</a> and<a href="#empty">3</a> words.</p>'
+                       '<div id="deep">%sDeep.%s</div><div id="huge"><p>%s</p></div><div id="empty"></div>'
+                       % ("<span>" * 400, "</span>" * 400, "A very long note. " * 20000)),
+    ])
     return 0
 
 

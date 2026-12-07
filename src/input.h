@@ -20,6 +20,7 @@ enum class Action {
     Menu,    // ☰ (Start)
     View,    // ⧉ (Select)
     L1, R1, L2, R2,
+    LinkNext, LinkPrev, // right stick: the links on the page (D35)
     Quit,
 };
 
@@ -60,6 +61,14 @@ public:
         stick_update(0, p, now, out);
     }
 
+    // ...and the right stick (-1..1 each).
+    void inject_right_stick(float x, float y, uint64_t now, std::vector<InputEvent>& out) {
+        Pad& p = pads_[0];
+        p.rx = x;
+        p.ry = y;
+        right_stick_update(0, p, now, out);
+    }
+
     static Action key_action(SDL_Keycode key, SDL_Keymod mod);
     static Action button_action(SDL_GamepadButton b);
     static bool repeatable(Action a);
@@ -75,12 +84,16 @@ private:
     };
     struct Pad {
         float lx = 0, ly = 0; // left stick, -1..1
+        float rx = 0, ry = 0; // right stick
         float lt = 0, rt = 0; // triggers, 0..1
         int stick_dir = 0;    // currently pressed stick direction (0 none)
+        int rstick_dir = 0;   // the right stick's: +1 right or down, -1 left or up
+        bool rstick_x = false; // pushed to the sides
     };
     void press(uint64_t id, Action a, Source src, uint64_t now, std::vector<InputEvent>& out);
     void release(uint64_t id);
     void stick_update(uint32_t pad, Pad& p, uint64_t now, std::vector<InputEvent>& out);
+    void right_stick_update(uint32_t pad, Pad& p, uint64_t now, std::vector<InputEvent>& out);
 
     std::vector<Held> held_;
     std::map<uint32_t, Pad> pads_;

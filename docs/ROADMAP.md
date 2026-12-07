@@ -79,16 +79,22 @@ reviewed (D38).
   since v0.3.2), references kept as notes, navigation boxes and editor
   data removed, links to other articles as plain text.
 - The sync thread, the pictures and the EPUB shared with wallabag (and
-  with the feeds of v0.6).
+  with the feeds of v0.7).
 - Later: the display title ("iPhone", not "IPhone"), one Action API
   request per wiki; a redirect's section (an article saved through a
   redirect opens at the top of its target).
 
-## Reading comfort (after v0.4.0)
+## v0.5.0: footnotes and links (released 2026-12-07)
 
-- Footnotes in a popup (links followed with the controller): designed
-  in D35, right after Wikipedia; its references are marked as notes from
-  the start (D37).
+- Notes opened in a panel on the page, picked with the right stick or a
+  tap; links inside a book followed, with B to go back (D35). Confirmed on
+  the owner's Steam Deck (test bundles v0.5.0-test1 and test2); fourth
+  audit reviewed (D39).
+- Later, if plain text proves too poor: notes in the book's own style
+  (italics, formulas, pictures).
+
+## Reading comfort (after v0.5.0)
+
 - Fallback fonts for CJK, Arabic and Hebrew text (Noto subsets; D9).
 - Optional dyslexia-oriented font (OpenDyslexic).
 - "Open with" from Desktop Mode: quit after closing the book
@@ -96,7 +102,7 @@ reviewed (D38).
 - Book info: series, description; delete or hide a book.
 - More formats crengine already reads: FB2, MOBI (no DRM), TXT.
 
-## v0.5: your Calibre library (OPDS catalogues)
+## v0.6: your Calibre library (OPDS catalogues)
 
 Books from Calibre's content server, browsed on the Deck and downloaded to
 read offline: the book is chosen on the Deck. The same works with
@@ -108,24 +114,24 @@ through a VPN.
   (Calibre uses Basic or Digest; libcurl does both).
 - A Calibre shelf in the library: browse by newest, author, series (in
   their order) and tag, with covers. No typing needed; search comes with
-  the on-screen keyboard (v0.7).
+  the on-screen keyboard (v0.8).
 - A on a book downloads it, with progress, into the app's own data folder
   (the book folders stay read-only, D4), like the articles; it then reads
   like any book. Downloads can be deleted from the menu.
 - EPUB only: other formats are converted in Calibre first.
 - Reuses the articles thread and the HTTP code (D31). New: an Atom/XML
-  parser (no DTDs, no external entities), shared with the feeds of v0.6,
+  parser (no DTDs, no external entities), shared with the feeds of v0.7,
   and a screen to browse a catalogue.
 - One-way: reading progress isn't sent back to Calibre (that is the
   wireless connection, further down).
 - Tests: a fake OPDS server shaped like Calibre's; then the owner's
   Calibre.
 
-## v0.5.x: Google Drive folders
+## v0.6.x: Google Drive folders
 
 A Google Drive folder shared with "anyone with the link" (one's own books,
 or a folder shared with permission) as a shelf: its books and subfolders
-listed, A downloads one, with v0.5's catalogue screen and downloads.
+listed, A downloads one, with v0.6's catalogue screen and downloads.
 
 - The folder's link in `config.ini`; listing and downloads through
   Google's Drive API (documented), not the folder's web page.
@@ -141,13 +147,13 @@ listed, A downloads one, with v0.5's catalogue screen and downloads.
 - Until then: rclone, set up once in Desktop Mode, can sync a Drive
   folder to `~/Books`.
 
-## v0.6: newsletters and blogs by feed
+## v0.7: newsletters and blogs by feed
 
 Posts from RSS and Atom feeds (Substack and Ghost newsletters, blogs,
 news sites) made into EPUBs on the Deck and read offline like the
 wallabag articles, with no account anywhere. Most of it is v0.3's work:
 the EPUB builder, the picture downloads, the articles thread, and
-v0.5's XML parser.
+v0.6's XML parser.
 
 - Feed addresses in `config.ini` (`[feeds]`, one `feed =` line each);
   a Feeds source in the library, one folder per feed, newest first.
@@ -173,18 +179,18 @@ v0.5's XML parser.
   Atom samples, including broken and hostile ones.
 - Later: OPML import (the list of feeds from another reader).
 
-## v0.7: the on-screen keyboard
+## v0.8: the on-screen keyboard
 
 The Steam keyboard can't be opened reliably from a non-Steam app, so a
 controller keyboard of its own, built so DeckVideoPlayer can reuse it
 (its roadmap needs a first text field too).
 
-- Search in the Calibre and OPDS catalogues (v0.5): title, author.
-- Then search in whole wikis (v0.8).
+- Search in the Calibre and OPDS catalogues (v0.6): title, author.
+- Then search in whole wikis (v0.9).
 - Later, settings typed in the app instead of `config.ini` (server
   addresses, logins).
 
-## v0.8: whole wikis offline (Kiwix's ZIM files)
+## v0.9: whole wikis offline (Kiwix's ZIM files)
 
 Offline copies of whole wikis (Wikipedia in any language, Wiktionary,
 Wikivoyage, topic selections), the ZIM files Kiwix reads, browsed in the
@@ -195,7 +201,7 @@ already here, and Kiwix's own apps need a web engine, which is out
 (requirements 3.1).
 
 - Before it: following links with the controller and going back (D35,
-  footnotes), and the on-screen keyboard (v0.7) for search.
+  footnotes), and the on-screen keyboard (v0.8) for search.
 - `.zim` files in the library next to the EPUBs (split `.zimaa` ones
   too); opening one shows its main page.
 - libzim (openZIM, GPL) in the Flatpak, at first without Xapian: search
@@ -208,7 +214,7 @@ already here, and Kiwix's own apps need a web engine, which is out
 - A wiki menu: main page, search, random article, history; bookmarks
   and reading positions per article (XPointers, as for books).
 - ZIM files downloaded to the microSD card from Kiwix's catalogue, an
-  OPDS feed (v0.5). Sizes: the whole English Wikipedia with pictures is
+  OPDS feed (v0.6). Sizes: the whole English Wikipedia with pictures is
   about 100 GB; without pictures, other languages and topic selections
   far less.
 - First, a proof of concept: libzim built in the SDK and a few pages of
@@ -217,7 +223,7 @@ already here, and Kiwix's own apps need a web engine, which is out
 
 ## Maybe: Calibre's wireless device connection (let's see)
 
-Not scheduled: to decide once the Calibre shelf (v0.5) has been used for a
+Not scheduled: to decide once the Calibre shelf (v0.6) has been used for a
 while. The Deck would appear in Calibre as a device, like a Kobo plugged
 in: the book is chosen on the PC.
 

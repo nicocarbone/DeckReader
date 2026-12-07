@@ -14,6 +14,7 @@ non-trivial.
 | Library screen (rows, header, hints, covers) | `src/library_screen.cpp` |
 | What the library lists, sorting, titles | `src/library.cpp`, `src/metacache.cpp` |
 | Reader: navigation, HUD, scrub, bookmarks, drawers | `src/reader_screen.cpp` |
+| Links and footnotes (D35) | `src/links.cpp` (rules), `src/book_links.cpp` (finding them in the book), `src/reader_screen.cpp` (highlight, note panel, going back) |
 | How settings reach the book (props, CSS overrides) | `src/book.cpp` (`Book::configure`, `make_css`) |
 | Reading settings, themes, fonts, labels | `src/settings.cpp` |
 | Menus/drawers component (rows, section headers) | `src/menu.cpp` |
@@ -85,7 +86,7 @@ look at them before finishing.
   them or their contents. Published pictures come from public-domain books
   (`tools/make-screenshots.sh`).
 
-## Current state (2026-11-23, v0.4.0 released)
+## Current state (2026-12-07, v0.5.0 released)
 
 - First version written and tested headless (offscreen and gamescope, at
   1280×800 and 4K) with nine real EPUBs (Spanish and English): all open
@@ -138,7 +139,13 @@ look at them before finishing.
   v0.4.0-test1 to test3; test2 added a folder per list). Third audit
   (ISSUES.md, Gemini) reviewed in D38: most items fixed, the rest
   declined with reasons.
-- Next: footnotes (D35); then the Calibre library over OPDS (v0.5),
-  Google Drive folders (v0.5.x), feeds (v0.6), the on-screen keyboard
-  (v0.7), whole wikis offline from Kiwix's ZIM files (v0.8); maybe
-  later, Calibre's wireless device connection.
+- v0.5.0 released on 2026-12-07: footnotes and links (D35), tested with
+  unit tests on generated books (hostile ones too), every screen of the
+  nine sample books and real Wikipedia articles (headless, 1280×800 and
+  4K), and confirmed on the owner's Steam Deck (test bundles v0.5.0-test1
+  and test2). Fourth audit (ISSUES.md, Gemini) reviewed in D39: nearly
+  everything fixed, the rest declined with reasons.
+- Next: the Calibre library over OPDS (v0.6), Google Drive folders
+  (v0.6.x), feeds (v0.7), the on-screen keyboard (v0.8), whole wikis
+  offline from Kiwix's ZIM files (v0.9); maybe later, Calibre's wireless
+  device connection.

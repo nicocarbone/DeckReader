@@ -4,8 +4,10 @@
 //
 // Commands, separated by ";":
 //   key:<action>    an action as if pressed (up, down, left, right, confirm,
-//                   back, x, y, menu, view, l1, r1, l2, r2)
+//                   back, x, y, menu, view, l1, r1, l2, r2, linknext,
+//                   linkprev)
 //   stick:<x>       hold the left stick at x (-1..1; 0 releases)
+//   rstick:<x>[,<y>]  hold the right stick (0 releases)
 //   tap:<fx>,<fy>   a tap at a fraction of the screen (0..1, 0..1)
 //   wait:<ms>       pause
 //   idle            wait until background work (covers, pre-rendering) is done

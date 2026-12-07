@@ -5,6 +5,31 @@ text of its GitHub release (CI extracts it, see `docs/DEVELOPMENT.md` §6),
 so write it for people installing the app, and add one for every release.
 Design details behind each change are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
+## 0.5.0 (2026-12-07)
+
+Footnotes open on the page you are reading, and links inside a book can be
+followed.
+
+**Install or update:** in Desktop Mode, download `DeckReader-v0.5.0.tar.gz`
+below, extract it and run `./scripts/install-steamos.sh` in Konsole.
+Updating keeps your settings, reading positions and bookmarks. Full steps
+are in the
+[README](https://github.com/nicocarbone/DeckReader#install-on-steam-deck-and-steamos).
+
+### Notes and links
+
+- **Footnotes open on the page.** Push the **right stick** to highlight a
+  note's number and press **A**: the note shows in a panel without losing
+  your page. The right stick moves on to the next note, the D-pad scrolls
+  a long one, A goes to the note in the book and B closes the panel. By
+  touch, tap the number. It works with books whose notes are just numbers
+  that link to the end of the book, as most are, and with the references
+  in Wikipedia articles (no need to download them again).
+- **Links inside a book can be followed** the same way. After a jump, a
+  small "Back to page 12" shows at the bottom of the screen: B takes you
+  back.
+- Web addresses in a book are shown, not opened.
+
 ## 0.4.0 (2026-11-23)
 
 The articles you save in the Wikipedia app, on the Deck: a folder for each

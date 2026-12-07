@@ -169,28 +169,59 @@ std::string TextRenderer::ellipsize(const std::string& s, float px, bool bold, f
     return trim(s.substr(0, cuts[lo])) + ell;
 }
 
+// How many bytes at the start of a text fit (one character at least).
+size_t TextRenderer::fitting(const std::string& s, float px, bool bold, float max_w) {
+    size_t fits = 0, end = 0;
+    std::vector<size_t> cuts;
+    while (end < s.size()) {
+        do
+            end++;
+        while (end < s.size() && (static_cast<unsigned char>(s[end]) & 0xC0) == 0x80);
+        cuts.push_back(end);
+    }
+    for (size_t lo = 1, hi = cuts.size(); lo <= hi;) {
+        const size_t mid = (lo + hi) / 2;
+        if (mid == 1 || measure(s.substr(0, cuts[mid - 1]), px, bold) <= max_w) {
+            fits = cuts[mid - 1];
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return fits;
+}
+
 std::vector<std::string> TextRenderer::wrap(const std::string& s, float px, bool bold, float max_w, size_t max_lines) {
     std::vector<std::string> lines;
     std::string cur;
     std::vector<std::string> words = split(s, ' ');
     for (size_t i = 0; i < words.size(); i++) {
-        const std::string& w = words[i];
-        if (w.empty())
+        if (words[i].empty())
             continue;
-        std::string cand = cur.empty() ? w : cur + " " + w;
-        if (measure(cand, px, bold) <= max_w || cur.empty()) {
+        std::string cand = cur.empty() ? words[i] : cur + " " + words[i];
+        if (measure(cand, px, bold) <= max_w) {
             cur = cand;
             continue;
         }
+        if (cur.empty()) {
+            // Wider than a line (an address): what fits, and then the rest.
+            size_t n = fitting(words[i], px, bold, max_w);
+            cur = words[i].substr(0, n);
+            words[i].erase(0, n);
+            if (words[i].empty())
+                continue;
+        }
         lines.push_back(cur);
-        cur = w;
+        cur.clear();
         if (lines.size() + 1 == max_lines) {
             // Last line: the rest of the text, ellipsized.
+            cur = words[i];
             for (size_t k = i + 1; k < words.size(); k++)
                 if (!words[k].empty())
                     cur += " " + words[k];
             break;
         }
+        i--; // the same word, on the next line
     }
     if (!cur.empty())
         lines.push_back(cur);

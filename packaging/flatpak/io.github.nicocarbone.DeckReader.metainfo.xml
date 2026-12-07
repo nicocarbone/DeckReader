@@ -75,6 +75,9 @@
   <url type="donation">https://ko-fi.com/nicocarbone</url>
   <releases>
     <!-- Set the date when tagging the release (docs/DEVELOPMENT.md §6). -->
+    <release version="0.5.0" date="2026-12-07">
+      <description><p>Footnotes open in a panel on the page, picked with the right stick or a tap, and links inside a book can be followed, with B to go back.</p></description>
+    </release>
     <release version="0.4.0" date="2026-11-23">
       <description><p>Articles saved in the Wikipedia app's reading lists, a folder for each list, downloaded and read offline like the wallabag articles, with their pictures, formulas and references. No wallabag account needed.</p></description>
     </release>

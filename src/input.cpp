@@ -10,6 +10,7 @@ namespace {
 // Ids for held inputs: gamepad buttons use their SDL value; these are above.
 constexpr int ID_STICK_UP = 1000, ID_STICK_DOWN = 1001, ID_STICK_LEFT = 1002, ID_STICK_RIGHT = 1003;
 constexpr int ID_L2 = 1010, ID_R2 = 1011;
+constexpr int ID_RSTICK = 1012;
 constexpr float STICK_PRESS = 0.55f, STICK_RELEASE = 0.35f;
 constexpr float TRIGGER_PRESS = 0.6f, TRIGGER_RELEASE = 0.3f;
 constexpr float SCRUB_DEADZONE = 0.3f;
@@ -23,6 +24,7 @@ const NamedAction NAMES[] = {
     {"confirm", Action::Confirm}, {"a", Action::Confirm}, {"back", Action::Back}, {"b", Action::Back},
     {"x", Action::X},         {"y", Action::Y},       {"menu", Action::Menu}, {"view", Action::View},
     {"l1", Action::L1},       {"r1", Action::R1},     {"l2", Action::L2},     {"r2", Action::R2},
+    {"linknext", Action::LinkNext}, {"linkprev", Action::LinkPrev},
     {"quit", Action::Quit},
 };
 } // namespace
@@ -49,6 +51,8 @@ bool Input::repeatable(Action a) {
     case Action::Right:
     case Action::L1:
     case Action::R1:
+    case Action::LinkNext:
+    case Action::LinkPrev:
         return true;
     default:
         return false; // holding R2 must not skip several chapters
@@ -77,6 +81,7 @@ Action Input::key_action(SDL_Keycode key, SDL_Keymod mod) {
     case SDLK_V: return Action::View;
     case SDLK_PAGEUP: return Action::L1;
     case SDLK_PAGEDOWN: return Action::R1;
+    case SDLK_N: return shift ? Action::LinkPrev : Action::LinkNext;
     case SDLK_HOME: return Action::L2;
     case SDLK_END: return Action::R2;
     case SDLK_Q: return (ctrl || shift) ? Action::Quit : Action::None;
@@ -153,6 +158,14 @@ void Input::handle(const SDL_Event& e, uint64_t now, std::vector<InputEvent>& ou
             p.ly = v;
             stick_update(e.gaxis.which, p, now, out);
             break;
+        case SDL_GAMEPAD_AXIS_RIGHTX:
+            p.rx = v;
+            right_stick_update(e.gaxis.which, p, now, out);
+            break;
+        case SDL_GAMEPAD_AXIS_RIGHTY:
+            p.ry = v;
+            right_stick_update(e.gaxis.which, p, now, out);
+            break;
         case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
         case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: {
             bool left = e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
@@ -211,6 +224,24 @@ void Input::stick_update(uint32_t pad, Pad& p, uint64_t now, std::vector<InputEv
                  : dir == ID_STICK_LEFT ? Action::Left : Action::Right;
         press(held_id(pad, dir), a, Source::Stick, now, out);
     }
+}
+
+// Right or down: the next link; left or up: the previous one.
+void Input::right_stick_update(uint32_t pad, Pad& p, uint64_t now, std::vector<InputEvent>& out) {
+    // The axis pushed keeps it until let go: near the diagonals between the
+    // two, the other one would take over again and again.
+    if (p.rstick_dir && p.rstick_dir * (p.rstick_x ? p.rx : p.ry) > STICK_RELEASE)
+        return;
+    const bool x = std::fabs(p.rx) > std::fabs(p.ry);
+    const float v = x ? p.rx : p.ry;
+    const int dir = std::fabs(v) >= STICK_PRESS ? (v > 0 ? 1 : -1) : 0;
+    p.rstick_x = x;
+    if (dir == p.rstick_dir)
+        return;
+    release(held_id(pad, ID_RSTICK));
+    p.rstick_dir = dir;
+    if (dir)
+        press(held_id(pad, ID_RSTICK), dir > 0 ? Action::LinkNext : Action::LinkPrev, Source::Stick, now, out);
 }
 
 void Input::tick(uint64_t now, std::vector<InputEvent>& out) {

@@ -45,8 +45,9 @@ D37); it touches no app state.
 | `library_screen.*` | Start screen, folders, recent books: list, header, hint bar, covers |
 | `library.*` | What the library lists: sources, folders, recents, sorting, display titles |
 | `metacache.*` | Titles/authors/covers per book, cached in `$XDG_CACHE_HOME/deckreader` |
-| `reader_screen.*` | Reading: page textures and pre-rendering, navigation, HUD, scrub, bookmarks, Contents/Bookmarks/Settings drawers |
-| `book.*` | crengine-ng wrapper: engine init, archive check, metadata, layout settings → crengine props and CSS, render a screen, positions, TOC |
+| `reader_screen.*` | Reading: page textures and pre-rendering, navigation, HUD, scrub, bookmarks, the highlighted link, the note panel and going back (D35), Contents/Bookmarks/Settings drawers |
+| `book.*` | crengine-ng wrapper: engine init, archive check, metadata, layout settings → crengine props and CSS, render a screen, positions, TOC; in `book_links.cpp`, the links on a screen and the notes' text (D35) |
+| `links.*` | Links and notes without the engine: what a link is, what looks like a note's number, stepping and tapping, the places to go back to (D35) |
 | `epubguard.*` | ZIP directory checks (D5) |
 | `menu.*` | Right-side drawer menus (rows, ◀ ▶ values, section headers, scroll, taps) |
 | `about.*` | The About screen: version, build, links, system details for bug reports, credits (D29) |

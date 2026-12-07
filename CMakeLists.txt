@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(deckreader VERSION 0.4.0 LANGUAGES C CXX)
+project(deckreader VERSION 0.5.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,6 +43,7 @@ add_library(deckreader_core STATIC
     src/articles.cpp
     src/articlesync.cpp
     src/book.cpp
+    src/book_links.cpp
     src/canvas.cpp
     src/config.cpp
     src/display.cpp
@@ -55,6 +56,7 @@ add_library(deckreader_core STATIC
     src/keepawake.cpp
     src/library.cpp
     src/library_screen.cpp
+    src/links.cpp
     src/log.cpp
     src/menu.cpp
     src/metacache.cpp

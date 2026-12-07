@@ -1,3 +1,163 @@
+# DeckReader v0.5.0 Audit — Links and Footnotes
+
+Audit of the `v0.5.0` working-tree changes (links and notes, D35): `src/links.*`, `src/book_links.cpp`, `src/book.h`, `src/reader_screen.*`, `src/input.*`, `src/ui.*`, `src/app.cpp`, `src/testscript.h`, `CMakeLists.txt`, `REQUIREMENTS.md`, `CHANGELOG.md`, `docs/DECISIONS.md`, `tests/make-hostile-epubs.py`, and `tests/unit_tests.cpp`.
+
+Baseline: `tests/run.sh` passes (`1561 checks, 0 failed`, `10` Python shortcut tests).
+
+---
+
+## 1. Security & DoS Hardening
+
+### V5-SEC-1. Unbounded DOM traversal inside `LinkFinder` and `getSegmentRects()` can stall the UI thread well past `MAX_MS`
+- **Severity:** Medium
+- **Where:** `src/book_links.cpp:135-160, 324-386`, `src/reader_screen.cpp:887, 1071`
+- **Details:**
+  - `Book::links()` enforces `MAX_LINKS = 200` and `MAX_MS = 300`, but neither limit applies inside `range->forEach(&finder)` (line 330) or inside crengine's `part.getSegmentRects(rects)` (line 373).
+  - `LinkFinder::onElement()` (line 150) always returns `true` even after `out_.size() >= MAX_LINKS`, so a page packed with tens of thousands of hidden/empty elements is traversed in full before `Book::links()` ever checks `MAX_MS`.
+  - Inside the per-link loop, `part.getSegmentRects(rects)` has no time or node budget inside crengine; a single `<a>` wrapping thousands of inline nodes on one screen (or a dense paragraph of links—`links-hostile.epub`'s 4,000-link paragraph already hits `301 ms` on a desktop CPU) blocks the UI thread synchronously whenever the user pushes the right stick, opens the HUD (`draw_hud()`, line 1071), or taps anywhere on the screen (`tap()`, line 887).
+- **Fix:**
+  - Have `LinkFinder::onElement()` return `out_.size() < MAX_LINKS` (and optionally enforce a node-visit budget inside `LinkFinder`).
+  - Guard `part.getSegmentRects(rects)` against pathological inline subtrees (e.g., if `a` contains thousands of descendant nodes on the page, fall back to a coarse range/bounding rect or skip measuring every segment).
+
+### V5-SEC-2. `mailto:` substring match accepts arbitrary non-web URI schemes, and `href` lacks trimming / clean web-vs-mail distinction
+- **Severity:** Low
+- **Where:** `src/book_links.cpp:355-366`, `src/reader_screen.cpp:350-358`
+- **Details:**
+  - `const size_t mail = lower.find("mailto:");` matches `"mailto:"` anywhere in `href`, not just at the start or immediately after crengine's archive folder prefix. Crafted links such as `href="javascript:mailto:alert(1)"` or `href="file:///etc/mailto:passwd"` pass the check and are shown to the user as `"E-mail address: alert(1)"` / `"passwd"`.
+  - `address` is not trimmed before checking `http://` / `https://`, so valid EPUB links with accidental spaces (`href=" https://example.org "`) are silently dropped.
+  - `src/reader_screen.cpp:351` decides the panel title using `link.target.find("://") == std::string::npos`, which mislabels `mailto:user@example.org?body=https://example.org` as `"Web address"`.
+- **Fix:**
+  - `trim()` `address` first; accept `mailto:` only when `mail == 0` or (`address[mail - 1] == '/'` and there is no `':'` before `mail`).
+  - Distinguish e-mail from web links explicitly (either a `PageLink::Mail` kind, or keep the `"mailto:"` prefix in `link.target` and strip it only for display).
+
+---
+
+## 2. Bugs (Correctness & Interaction)
+
+### V5-BUG-1. Two-page spread: links spanning left → right page lose their right-page rects, or disappear completely
+- **Severity:** High
+- **Where:** `src/book_links.cpp:323-386`
+- **Details:**
+  - In two-page mode (`pages_per_screen() == 2`), `Book::links()` loops `page = first .. last` and appends each `ldomNode* a` to `seen` at line 336 **before** intersecting `whole` with page `page`'s `*range`.
+  - **Partial loss:** When a multi-word link begins at the bottom of the left page and wraps onto the top of the right page, page 1 computes and stores only the left-page rect(s) and inserts `a` into `seen`. On page 2, line 334 skips `a` because it is in `seen`, so the right-page half is never highlighted and tapping it fails to open the link (turning the page instead).
+  - **Total loss:** When an `<a>` element opens at the very bottom of page 1 (producing 0 visible rects on page 1, with all its text/image laid out on page 2), page 1 adds `a` to `seen` without pushing it to `out` (line 384: `if (!link.rects.empty())`), and page 2 then skips `a` via `seen`—making the link vanish from the screen entirely.
+- **Fix:**
+  - Replace `std::vector<ldomNode*> seen` with a map `ldomNode* -> size_t` (index into `out`), populated only when a link actually produces rects and is pushed to `out`. When an already-indexed `a` is encountered again on page 2, append page 2's transformed rects to `out[idx].rects` (and if it had no rects on page 1, process it normally on page 2).
+
+### V5-BUG-2. Left-stick vertical scrolling inside an open note panel triggers horizontal scrubbing and closes the note (and right stick acts during scrubbing)
+- **Severity:** High
+- **Where:** `src/reader_screen.cpp:322-324, 441, 912-918, 957`
+- **Details:**
+  - `ReaderScreen::tick()` suppresses left-stick scrubbing when a menu is open (`float sx = app_.top_menu() ? 0.0f : app_.input.scrub_x();`), but **not** when `note_.open` is true.
+  - Because the left stick's vertical axis acts as D-pad Up/Down (`REQUIREMENTS.md` §5.1) to scroll long footnotes, any slight diagonal tilt past `SCRUB_DEADZONE = 0.3f` while scrolling a note triggers `scrubbing_ = true`, calls `clear_links()`, abruptly closes the note panel, and scrubs away from the page.
+  - Conversely, `move_link()` (line 322) and `tap_link()` (line 441) guard against `relayout_at_` but not `scrubbing_`. Nudging the right stick while scrubbing highlights links behind the scrub bar, and pressing `A` opens `note_.open = true` hidden behind `else if (scrubbing_) draw_scrub(ui);` (line 978–981).
+- **Fix:**
+  - Treat `sx = 0.0f` while `note_.open` is true (and don't schedule the 33 ms scrub timer in `next_due()` line 957 while `note_.open` or `app_.top_menu()` is active).
+  - Return early in `move_link()` and `tap_link()` when `scrubbing_` is true.
+
+### V5-BUG-3. `add_following()` swallows subsequent notes when their `id` is on a wrapper `<div>` or preceding `<a id="..."></a>`, truncates `<p>` notes followed by `<ul>`/`<ol>`, and reads unrelated text after hidden footnotes
+- **Severity:** High
+- **Where:** `src/book_links.cpp:223-224, 280-312, 398-421`
+- **Details:**
+  - **Swallowing subsequent notes:** In `add_following()`, descending into a container `<div id="fn2"><p>2. Next note.</p></div>` discards `id="fn2"` on the `<div>` before `begins_a_note(<p>)` checks the inner `<p>`. Likewise, an empty sibling anchor `<a id="fn2"></a>` placed between `<p>` elements (`<a id="fn1"></a><p>1. First</p><a id="fn2"></a><p>2. Second</p>`) has no children, so line 308 breaks out without recording that an anchor ID was crossed. Whenever note 2 does not start with an `<a href>` back-link, note 1 swallows note 2, note 3, … up to `NOTE_MAX_CHARS` (2,000 characters).
+  - **Truncating lists inside `<p>`-based notes:** If a `<p>`-based footnote introduces a bulleted/numbered list (`<p id="n1">1. See:</p><ul><li>Item A</li></ul>`), `add_following()` descends from `<ul>` to `<li>` and immediately returns at line 298 (`if (!w.empty() && id == el_li) return;`), dropping the entire list. (`el_li` should terminate when advancing to a sibling list item, not when descending into a newly entered `<ul>`/`<ol>`.)
+  - **Hidden EPUB 3 footnotes (`style="display:none"`):** When a target `<aside epub:type="footnote" id="fn1" style="display:none">` has `erm_invisible`, `Book::note()` sets `in_line = true`, `w.add(block)` returns immediately at line 223 (`erm_invisible`), `nothing_yet` is `true`, and `add_following()` walks past the hidden footnote and displays the next unrelated paragraph in the book as the note's text.
+- **Fix:**
+  - Track `bool saw_id` across entered wrapper elements (`<div>`, etc.) and skipped empty anchor siblings (`<a id="..."></a>`) in `add_following()`, and include `saw_id` when calling `begins_a_note()`.
+  - Only treat `el_li` as a note boundary when leaving/advancing between sibling `<li>`s, not when descending into a child `<ul>`/`<ol>` after a `<p>`.
+  - If the target node itself has `erm_invisible` and is a marked note, do not fall through to unrelated following siblings via `add_following()` (either extract its non-script/style text directly or return empty so the caller jumps).
+
+### V5-BUG-4. Right-stick diagonal hold chatters rapidly between `LinkNext` and `LinkPrev`
+- **Severity:** Medium
+- **Where:** `src/input.cpp:230-241`
+- **Details:**
+  - Unlike `stick_update()` (lines 206–210), which keeps the currently held axis active until its magnitude drops below `STICK_RELEASE`, `right_stick_update()` evaluates `const float v = std::fabs(p.rx) > std::fabs(p.ry) ? p.rx : p.ry;` unconditionally before applying hysteresis.
+  - Holding the right stick near the up-right (`+x, -y`) or down-left (`-x, +y`) 45° diagonal causes minor thumb jitter (e.g., `+0.60, -0.58` ↔ `+0.58, -0.60`) to flip `v`'s sign on every SDL axis event, firing fresh non-repeat `LinkNext` / `LinkPrev` presses at axis-event rate and bypassing `REPEAT_DELAY_MS`.
+- **Fix:**
+  - Record which axis (X or Y) owns the active right-stick hold (mirroring `p.stick_dir`), and keep it latched while that axis stays past `STICK_RELEASE` in the same direction before allowing the perpendicular axis to take over.
+
+### V5-BUG-5. `draw_note()` title/count and hints collide at `ui_scale >= 1.5`, and long URLs / unspaced tokens lose characters to ellipsization
+- **Severity:** Medium
+- **Where:** `src/reader_screen.cpp:353-358, 463-517`, `src/text.cpp:172-202`
+- **Details:**
+  - **Header overlap:** `draw_note()` draws `note_.title` (up to `w * 0.3f`) followed by `"%d of %d on this screen"` with **no `max_w`** (line 504), while right-aligning up to four inline hints (`[R] Previous`, `[+] Scroll`, `[A] Go to note`, `[B] Close`, ~540 UI units). At `ui_scale = 1.5` (`w = 821`, inner `765`) or `ui_scale = 2.0` (`w = 608`, inner `552`), the hints draw directly over `"%d of %d on this screen"` and the title.
+  - **URL truncation & ellipsis overflow:** `open_link()` inserts spaces every 70 bytes in web addresses (line 355). If byte 70 is a UTF-8 continuation byte, no space is inserted until byte 140; and at `ui_scale >= 1.5` even a 70-character ASCII chunk is wider than the panel, so `TextRenderer::wrap()` (line 198) **ellipsizes** each chunk and silently drops characters from the middle of the URL. In addition, line 475 appends `"…"` *after* `ui.wrap()` has already filled the line to `w - 2 * pad - 14`, and line 516 draws lines with no `max_w`, allowing `"…"` to overlap the scrollbar.
+- **Fix:**
+  - Measure `hints_w` first (as `draw_hud()` does at lines 1078–1081), pass the remaining width as `max_w` to `"%d of %d on this screen"` (or omit it when too narrow), and shorten/drop secondary hints if the header overflows at high `ui_scale`.
+  - Wrap unspaced tokens (URLs/DOIs) by rendered width (or split into width-fitting pieces inside `draw_note`), and append `"…"` to the text before wrapping (or ellipsize with `"…"` against the inner width).
+
+### V5-BUG-6. `LinkFinder` misses image-only links that started on the previous page
+- **Severity:** Medium
+- **Where:** `src/book_links.cpp:135-160`
+- **Details:**
+  - `LinkFinder` checks ancestor `<a>` nodes only on the first `onText()` callback (`first_`), assuming a page begins with a text node.
+  - If a page starts inside `<a href="..."><img .../></a>` (where `<a>` started on the prior page or `range->getStart()` lands directly on `<img>`), `onElement()` visits `<img>` without checking ancestors, and `onText()` fires only on a later paragraph—missing the linked image.
+- **Fix:**
+  - Walk ancestors of `range->getStart().getNode()` once at the start (or on the very first callback, whether `onElement` or `onText`).
+
+### V5-BUG-7. Explicit `epub:type="noteref"` / `role="doc-noteref"` links are misclassified as Jumps when the footnote begins with a heading
+- **Severity:** Medium
+- **Where:** `src/book_links.cpp:98-110, 346-354`
+- **Details:**
+  - `leads_to_heading(target)` walks down `getFirstChild()` and returns `true` for any `h1`–`h6`. Because `Book::links()` applies `!leads_to_heading(target)` even when `ref` (`epub:type="noteref"` / `role="doc-noteref"`) is true, a marked EPUB 3 footnote such as `<aside epub:type="footnote" id="fn1"><h3>Note 1</h3><p>...</p></aside>` is classified as `PageLink::Jump` instead of opening in the note panel.
+- **Fix:**
+  - Allow explicit `ref` (or a marked note element like `<aside>` / `footnote` / `endnote`, as long as it is not `el_DocFragment`/`el_body`) to open as `PageLink::Note` even if its first child is a small heading.
+
+### V5-BUG-8. Minor `Book::note()`, `target_position()`, and `draw_overlay()` edge cases
+- **Severity:** Low
+- **Where:** `src/book_links.cpp:197, 433`, `src/reader_screen.cpp:831, 988-990`
+- **Details:**
+  - **Silent truncation at `MAX_NODES`:** When `NoteWalk` stops because `nodes > MAX_NODES` (3,000 nodes, e.g., a MathML- or span-heavy footnote), `note.more` stays `false`, so the panel displays a cut-off note with no ellipsis (`…`).
+  - **Invisible target text:** `Book::target_position()` (line 433) calls `p.nextText()` rather than `p.nextVisibleText()`, so an invisible target (`erm_invisible`) can land on hidden text inside it.
+  - **`"Back to page 0"` & `B` during pending relayout:** In `draw_overlay()` (line 990), if `book_.page_of_position(back_.top())` returns `-1`, the pill prints `"Back to page 0"`. Also, while `relayout_at_ != 0`, line 988 hides the `"B Back to page N"` pill, yet pressing `B` (line 831) still calls `go_back()`, breaking D35's rule that the pill shows whenever `B` means going back.
+- **Fix:**
+  - Set `note.more = true` when stopping due to `MAX_NODES` (if further nodes exist); use `p.nextVisibleText()` in `target_position()`; guard `p >= 0` in `draw_overlay()` (falling back to `"Back"`); either keep the pill visible or guard `go_back()` consistently while `relayout_at_ != 0`.
+
+---
+
+## 3. Optimization Opportunities
+
+### V5-OPT-1. `ReaderScreen::tap()` runs `Book::links()` synchronously on every page-turn tap, and `Book::links()` repeats O(N) lookups and paragraph scans
+- **Severity:** Medium
+- **Where:** `src/reader_screen.cpp:440-449, 887`, `src/book_links.cpp:155, 334, 353`
+- **Details:**
+  - Every touch tap on the reader calls `tap_link()` → `screen_links()` → `book_.links()` before checking the left/right page-turn zones—even when tapping in the outer margin to turn pages.
+  - Inside `Book::links()`, `has_running_text(paragraph_of(a), ...)` (line 353) re-scans the same paragraph from scratch for every link in it (up to `200 × 3,000` node visits in a link-dense paragraph), and `LinkFinder::add()` / `seen` use O(N) `std::find` on vectors.
+- **Fix:**
+  - Cache `paragraph_of(a) -> bool` in a local map inside `Book::links()`, and use `std::unordered_set` / `std::unordered_map` for `seen` / `LinkFinder`.
+  - In `tap_link()`, consider checking whether the tap is within the page's text area (+ `48 * page_unit()` margin) before triggering `screen_links()`.
+
+### V5-OPT-2. `draw_note()` re-wraps the entire footnote through HarfBuzz on every scroll tick
+- **Severity:** Medium
+- **Where:** `src/reader_screen.cpp:467-473`, `src/text.cpp:172-202`
+- **Details:**
+  - `draw_note()` calls `ui.wrap()` on every paragraph of `note_.paragraphs` on every redraw—including every 70 ms D-pad repeat tick while scrolling a long note.
+  - Because `TextRenderer::wrap()` calls `measure(cur + " " + w, ...)` from the start of the line for each word (O(words_per_line²) `hb_shape()` calls per line), scrolling a 2,000-character note runs ~350+ HarfBuzz shaping passes on every frame.
+- **Fix:**
+  - Cache the wrapped `std::vector<std::string> lines` on `NotePanel` (keyed by the wrap width and `ui.scale()`), recomputing only when the note changes or the window/scale resizes.
+
+### V5-OPT-3. Non-empty `back_` keeps the full-screen overlay Canvas allocated across normal reading
+- **Severity:** Low
+- **Where:** `src/reader_screen.cpp:964-967`, `src/app.cpp:470-473`
+- **Details:**
+  - After following a link (for instance, from an in-book TOC page to Chapter 10) and continuing to read forward, `back_` remains non-empty indefinitely, keeping `overlay_needed() == true`. This prevents `App::render()` from freeing `overlay_` (4 MB at 1280×800, 33 MB at 4K) and forces a full-screen RGBA texture upload on every page turn just to draw the bottom-margin `"B Back to page N"` pill. (Noted as a memory/bandwidth tradeoff; only relevant if `back_` is ever intended to expire after reading far forward, or if the pill were drawn separately.)
+
+---
+
+## 4. Test Suite Gaps
+
+### V5-TEST-1. Missing regression tests for new v0.5.0 edge cases
+- **Severity:** Low
+- **Where:** `tests/unit_tests.cpp`, `tests/make-hostile-epubs.py`
+- **Details:**
+  - Add unit tests covering:
+    1. Two-page spread links that wrap from the left page onto the right page, and links whose `<a>` opens at the bottom of page 1 with visible content only on page 2.
+    2. `Book::note()` with `<div id="fn2"><p>2. Second</p></div>`, `<a id="fn2"></a><p>2. Second</p>`, a `<p>`-based note followed by `<ul><li>...</li></ul>`, and a `style="display:none"` `<aside epub:type="footnote">`.
+    3. `Book::links()` with `href="javascript:mailto:alert(1)"`, `href=" https://example.org "`, and an `epub:type="noteref"` targeting `<aside epub:type="footnote"><h3>Note 1</h3><p>Text</p></aside>`.
+    4. `Input::inject_right_stick()` diagonal hold (`+0.60, -0.58` ↔ `+0.58, -0.60`) verifying no `LinkNext` / `LinkPrev` chatter.
+
+---
+
 # DeckReader v0.3.1 / v0.3.2 / v0.4.0 Audit — Mark Read, MathML & Wikipedia Reading Lists
 
 Audit of the `v0.3.1` (mark as read/unread, D34), `v0.3.2` (TeX → MathML via Temml + QuickJS-ng + STIX Two Math, D36), and `v0.4.0` working-tree changes (Wikipedia reading lists + shared `articlesync` refactor, D37): `src/texmath.*`, `src/wikipedia.*`, `src/articlesync.*`, `src/articles.*`, `src/wallabag.*`, `src/epubwrite.*`, `src/http.*`, `src/app.*`, `src/book.cpp`, `src/reader_screen.cpp`, `src/library*`, `src/state.*`, `src/config.*`, `src/about.cpp`, `src/ui.*`, `patches/crengine-ng-current-colour.patch`, `patches/crengine-ng-image-plate.patch`, `packaging/flatpak/io.github.nicocarbone.DeckReader.yml`, `scripts/`, `THIRD_PARTY_NOTICES.md`, `docs/CONFIGURATION.md`, `tests/fake-wikipedia.py`, and `tests/unit_tests.cpp`.

@@ -126,6 +126,13 @@ float Ui::button(Glyph g, float x, float cy, float size) {
         circle(x + r, cy, r * 0.42f, white);
         return size;
     }
+    case Glyph::RStick: {
+        circle(x + r, cy, r, white);
+        circle(x + r, cy, r * 0.84f, ink);
+        circle(x + r, cy, r * 0.70f, white);
+        text(x + r, cy, "R", size * 0.46f, ink, true, ALIGN_CENTER);
+        return size;
+    }
     }
     return size;
 }
@@ -141,6 +148,21 @@ void Ui::hints_inline(const std::vector<Hint>& hints, float x_right, float cy) {
         x -= gap + gw;
         button(it->glyph, x, cy, glyph);
         x -= between;
+    }
+}
+
+void Ui::hint_pill(const std::vector<Hint>& hints) {
+    const float h = 28, glyph = 18, gap = 7, between = 18, pad = 14, size = 14;
+    float w = 2 * pad - between;
+    for (const Hint& i : hints)
+        w += glyph + gap + text_w(i.label, size) + between;
+    float x = (w_ - w) / 2, cy = h_ - h / 2 - 1;
+    rect(x, cy - h / 2, w, h, col(theme.panel2, 0.97f), h / 2);
+    x += pad;
+    for (const Hint& i : hints) {
+        button(i.glyph, x, cy, glyph);
+        x += glyph + gap;
+        x += text(x, cy, i.label, size, col(theme.text)) + between;
     }
 }
 

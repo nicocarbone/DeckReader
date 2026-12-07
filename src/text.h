@@ -34,12 +34,14 @@ public:
     float draw(Canvas& c, float x, float baseline, const std::string& s, float px, bool bold, Color color);
     // Shortens s with "…" so it fits max_w (unchanged if it fits).
     std::string ellipsize(const std::string& s, float px, bool bold, float max_w);
-    // Greedy word wrap; the last allowed line is ellipsized.
+    // Greedy word wrap; a word wider than a line goes on in the next one.
+    // The last allowed line is ellipsized.
     std::vector<std::string> wrap(const std::string& s, float px, bool bold, float max_w, size_t max_lines);
     // Distance from baseline to the top of capital letters (for centring).
     float cap_height(float px, bool bold);
 
 private:
+    size_t fitting(const std::string& s, float px, bool bold, float max_w);
     struct Glyph {
         int w = 0, h = 0, left = 0, top = 0;
         std::vector<uint8_t> bmp;

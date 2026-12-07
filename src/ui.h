@@ -28,7 +28,7 @@ struct UiTheme {
     uint32_t bad = 0xFF6464;
 };
 
-enum class Glyph { A, B, X, Y, View, Menu, L1, R1, L2, R2, DPad, Stick };
+enum class Glyph { A, B, X, Y, View, Menu, L1, R1, L2, R2, DPad, Stick, RStick };
 
 struct Hint {
     Glyph glyph;
@@ -71,6 +71,8 @@ public:
     void hint_bar(const std::vector<Hint>& hints);
     // Same hints without the bar, right-aligned ending at x_right (panels).
     void hints_inline(const std::vector<Hint>& hints, float x_right, float cy);
+    // A small pill with hints, centred at the bottom edge, in a page's margin.
+    void hint_pill(const std::vector<Hint>& hints);
 
     void icon_folder(float x, float cy, float size, Color c);
     void icon_book(float x, float cy, float size, Color c);

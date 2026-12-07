@@ -1,9 +1,11 @@
 // The reading screen: pages from crengine as textures, the HUD, scrubbing,
-// bookmarks, and the Contents / Bookmarks / Settings drawers.
+// bookmarks, links and notes, and the Contents / Bookmarks / Settings
+// drawers.
 #pragma once
 
 #include "book.h"
 #include "input.h"
+#include "links.h"
 #include "system.h"
 #include "ui.h"
 
@@ -83,6 +85,22 @@ private:
     void draw_hud(Ui& ui);
     void draw_scrub(Ui& ui);
 
+    // Links and notes (D35).
+    const std::vector<PageLink>& screen_links(); // found once for a screen
+    void move_link(int dir);
+    void open_link();       // the highlighted one: its panel, or the jump
+    void clear_links();     // no highlight, no panel
+    bool handle_note(const InputEvent& e); // false: not for the panel
+    void jump(const std::string& target);  // remembers where from
+    void go_back();
+    void go_to_place(const std::string& xpointer);
+    bool on_screen(const std::string& xpointer);
+    void forget_places(); // on this screen, or no longer in the book
+    bool tap_link(float x, float y); // pixels
+    void draw_link(Ui& ui);
+    void draw_note(Ui& ui);
+    float scrub_x() const; // the left stick, when it turns pages
+
     App& app_;
     Book book_;
     Cached cache_[3];
@@ -99,6 +117,23 @@ private:
     double scrub_pos_ = 0;
     int scrub_page_ = 0;
     uint64_t scrub_last_ = 0, scrub_shown_ = 0;
+
+    std::vector<PageLink> links_; // on the screen that starts at links_page_
+    int links_page_ = -1;
+    int link_ = -1;      // highlighted
+    int last_link_ = -1; // the last one highlighted: the stick goes on from it
+    struct NotePanel {
+        bool open = false;
+        std::string title;
+        std::vector<std::string> paragraphs;
+        std::vector<std::string> lines;      // the paragraphs wrapped, at the first drawing
+        int scroll = 0, max_scroll = 0;      // lines; max from the last drawing
+        // Where it was drawn, for taps (fractions of the screen): the panel,
+        // the bottom of its title line, and where in that line "Go to note"
+        // and, after it, "Close" begin.
+        float x = 0, y = 0, w = 0, h = 0, title_y = 0, go_x = 0, close_x = 0;
+    } note_;
+    Places back_; // jumped from
 
     uint64_t relayout_at_ = 0; // debounced re-layout after a settings change
 };
