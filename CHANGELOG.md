@@ -5,6 +5,33 @@ text of its GitHub release (CI extracts it, see `docs/DEVELOPMENT.md` §6),
 so write it for people installing the app, and add one for every release.
 Design details behind each change are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
+## 0.5.1 (2026-12-07)
+
+Easier reading: two new fonts, space between the letters and a choice of
+text colour, all in the reader's menu.
+
+**Install or update:** in Desktop Mode, download `DeckReader-v0.5.1.tar.gz`
+below, extract it and run `./scripts/install-steamos.sh` in Konsole.
+Updating keeps your settings, reading positions and bookmarks. Full steps
+are in the
+[README](https://github.com/nicocarbone/DeckReader#install-on-steam-deck-and-steamos).
+
+### Reading
+
+- **Two fonts for easier reading**: **OpenDyslexic**, made for readers
+  with dyslexia, and **Lexend**, a wide and open sans-serif.
+- **Letter spacing**: more space between the letters, and between the
+  words along with them. It works with every font, and may help with
+  dyslexia as much as the font does.
+- **Text colour**: the theme's own, stronger, softer, amber or green, in
+  shades that can be read on every theme.
+
+### Fixes
+
+- Words in a `code` font no longer start a new line in the middle of a
+  sentence (mostly in technical books and articles). After updating, each
+  book takes a moment longer to open the first time.
+
 ## 0.5.0 (2026-12-07)
 
 Footnotes open on the page you are reading, and links inside a book can be

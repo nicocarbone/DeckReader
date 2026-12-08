@@ -33,12 +33,14 @@ look, same buttons, same installer.
   hyphenation in the book's language, justification, small caps,
   illustrations, and the book's own styles and fonts (both optional).
 - **Two pages side by side** on the 1280×800 screen, or one page. Text
-  size, line and paragraph spacing, margins and alignment.
+  size, letter, line and paragraph spacing, margins and alignment.
 - **Four themes**, switched instantly with Y: OLED Black (true black,
   pixels off), OLED Dark (no black smear on page turns), Sepia and Day.
-  Black line art stays visible on the dark themes.
-- **Three bundled fonts**: Literata (made for ebooks), Inter and Atkinson
-  Hyperlegible (for low vision), or the book's own fonts.
+  Black line art stays visible on the dark themes. The text can also be
+  stronger, softer, amber or green.
+- **Five bundled fonts**: Literata (made for ebooks), Inter, Atkinson
+  Hyperlegible (for low vision), Lexend and **OpenDyslexic** (for
+  dyslexia), or the book's own fonts.
 - **Library** from `~/Books` and any other folder, microSD cards and USB
   drives: covers, titles and authors, reading progress, sorting by title,
   author, last read or newest, and your **recently read** books on the
@@ -82,7 +84,7 @@ look, same buttons, same installer.
 | Start screen: folders, then your recently read books | Library with covers and progress |
 | ![Status overlay while reading: book and chapter, clock, pages, percentage, pages left in the chapter and button hints](docs/screenshots/overlay.png) | ![Contents drawer listing the chapters of Moby Dick with their page numbers](docs/screenshots/contents.png) |
 | Status overlay (A) | Contents (View button) |
-| ![Reading settings drawer: contents, bookmarks, theme, progress line, font, font size, line spacing, paragraph spacing, margins, alignment](docs/screenshots/settings.png) | ![Pride and Prejudice in the Sepia theme, with the progress line under the text](docs/screenshots/sepia.png) |
+| ![Reading settings drawer: contents, bookmarks, theme, text colour, progress line, font, font size, letter, line and paragraph spacing, margins](docs/screenshots/settings.png) | ![Pride and Prejudice in the Sepia theme, with the progress line under the text](docs/screenshots/sepia.png) |
 | Reading settings (Menu button) | Sepia theme and the progress line |
 | ![Alice's Adventures in Wonderland in the Day theme, with a John Tenniel illustration](docs/screenshots/day.png) | ![Scrubbing through the book with the left stick: page, chapter and percentage over the pages](docs/screenshots/scrub.png) |
 | Day theme with illustrations | Left-stick scrub |
@@ -179,10 +181,10 @@ note or link, PgUp/PgDn, Home/End, Ctrl+Q to quit).
 
 ## Settings
 
-Reading settings are in the reader's **Menu**: theme, progress line, font,
-font size, line and paragraph spacing, side and top/bottom margins,
-alignment, one or two pages, hyphenation, the book's own styles and text
-rendering. They apply to every book and are kept between sessions.
+Reading settings are in the reader's **Menu**: theme, text colour,
+progress line, font, font size, letter, line and paragraph spacing, side
+and top/bottom margins, alignment, one or two pages, hyphenation, the
+book's own styles and text rendering. They apply to every book and are kept between sessions.
 
 Book folders, your wallabag account, your Wikipedia token and a few other
 options (the recently read list, the clock format, interface size, accent

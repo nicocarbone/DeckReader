@@ -92,11 +92,14 @@ Instant theme switching without reparsing or re-laying out the book:
 3. **Sepia (Warm Paper):** `#E8D6AE` background, `#3A2816` ink (contrast 9.8:1; strengthened from `#F4ECD8`, which looked too close to white on the Deck OLED).
 4. **Daylight White:** `#FAFAFA` background, `#1A1A1A` ink.
 
+On any of them the text can take another colour, just as instantly: stronger, softer, amber or green, each in a shade for dark pages and one for light ones, with a contrast of at least 4.5:1 (D40). There is no free colour picker.
+
 ### 4.4 Typography Controls
 
-- Bundle 3 high-legibility open-source fonts (SIL OFL): **Literata** (serif, designed for e-reading), **Inter** (sans-serif, also the interface font, as in `DeckVideoPlayer`) and **Atkinson Hyperlegible** (high legibility). A "Book's fonts" choice uses the book's embedded fonts. A dyslexia-oriented font (OpenDyslexic) may be added later.
+- Bundle 5 high-legibility open-source fonts (SIL OFL): **Literata** (serif, designed for e-reading), **Inter** (sans-serif, also the interface font, as in `DeckVideoPlayer`), **Atkinson Hyperlegible** (high legibility), **Lexend** (wide and open) and **OpenDyslexic** (for dyslexia; D40). A "Book's fonts" choice uses the book's embedded fonts.
 - The chosen font applies even when a book's CSS names fonts it doesn't embed (e.g. `font-family: "Garamond"` with no generic family).
 - Adjustable font size (14 – 36 in 1-step increments), in units of the 800-unit canvas (pixels on the Steam Deck; scaled on larger screens).
+- Adjustable letter spacing (none – 20% of the font size, in 4% steps), which widens the spaces between words too.
 - Adjustable line spacing (1.1× – 1.8× line height, or the book's own), paragraph spacing (book / none / half line / one line), and horizontal/vertical page margins.
 - Text alignment: the book's own, Justified, or Left-aligned. Hyphenation (language-aware, on by default) can be switched off.
 - Two pages side by side when the screen is wide enough for the chosen text size (one page otherwise, or always one page by choice).

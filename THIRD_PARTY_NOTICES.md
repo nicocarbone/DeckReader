@@ -19,6 +19,8 @@ DeckReader's own source (`scripts/make-source-archive.py`, D27).
 | [Inter](https://rsms.me/inter/) | 4.1 | SIL OFL 1.1 | Interface and reading font |
 | [Literata](https://github.com/googlefonts/literata) | 3.103 | SIL OFL 1.1 | Reading font |
 | [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) | Google Fonts, commit 95f4904 | SIL OFL 1.1 | Reading font |
+| [Lexend](https://github.com/googlefonts/lexend) | 1.008 | SIL OFL 1.1 | Reading font |
+| [OpenDyslexic](https://opendyslexic.org) | 0.990, commit 1824da5 | SIL OFL 1.1 | Reading font |
 | [STIX Two Math](https://github.com/stipub/stixfonts) | 2.13 | SIL OFL 1.1 | Math font (formulas in articles and books) |
 | [QuickJS-ng](https://github.com/quickjs-ng/quickjs) | 0.18.0 | MIT | JavaScript engine that runs Temml (statically linked, no I/O) |
 | [Temml](https://temml.org) | 0.14.0 | MIT | TeX math to MathML, for web articles |

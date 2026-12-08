@@ -112,7 +112,7 @@ public:
 
 private:
     void rebuild_toc();
-    std::string make_css(const ReaderSettings& s) const;
+    std::string make_css(const ReaderSettings& s, float unit) const;
 
     std::unique_ptr<LVDocView> view_;
     bool open_ = false;

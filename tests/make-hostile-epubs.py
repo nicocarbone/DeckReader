@@ -14,6 +14,7 @@ And small, well-formed books for rendering tests (D26):
   vs-with.epub       back-links written "↩︎" (U+21A9 U+FE0E), as Standard
                      Ebooks does, and "↩️" (U+FE0F)
   vs-without.epub    the same text without the variation selectors
+  code.epub, kbd.epub the same sentences, with words in <code> or <kbd> (D40)
   line-art.epub      one page holding a black-on-transparent PNG
   background-art.epub the same PNG as a CSS background image (D36)
 
@@ -202,6 +203,9 @@ def main():
              for i in range(1, 13) for vs in ("\ufe0e", "\ufe0f")]
     text_epub(os.path.join(out, "vs-with.epub"), notes)
     text_epub(os.path.join(out, "vs-without.epub"), [n.replace("\ufe0e", "").replace("\ufe0f", "") for n in notes])
+    for tag in ("code", "kbd"):
+        text_epub(os.path.join(out, tag + ".epub"),
+                  ["Sentence %d has <%s>some code</%s> in the middle." % (i, tag, tag) for i in range(1, 9)])
     # Black ink (a frame and a cross) on a transparent background, like an
     # engraving in a Standard Ebooks book.
     ink = lambda x, y: (0, 0, 0, 255) if min(x, y, 299 - x, 299 - y) < 8 or abs(x - y) < 5 else (0, 0, 0, 0)

@@ -2,9 +2,9 @@
 
 DeckReader has two kinds of settings (D11):
 
-- **Reading settings** (theme, font, size, spacing, margins, alignment, two
-  pages, hyphenation, book styles, text rendering) are changed in the
-  reader's menu (☰) and remembered automatically.
+- **Reading settings** (theme, text colour, font, size, spacing, margins,
+  alignment, two pages, hyphenation, book styles, text rendering) are
+  changed in the reader's menu (☰) and remembered automatically.
 - **`~/.config/deckreader/config.ini`** holds what you set once by editing a
   file. It is created on the first start from a commented template.
 

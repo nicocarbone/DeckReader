@@ -36,8 +36,10 @@
 #include <fcntl.h>
 #include <map>
 #include <mutex>
+#include <set>
 #include <spawn.h>
 #include <climits>
+#include <cmath>
 #include <cstdio>
 #include <sys/stat.h>
 #include <cstdlib>
@@ -184,16 +186,91 @@ TEST(settings_clamp) {
     s.text_aa = 9;
     s.clamp();
     CHECK_EQ(s.text_aa, TEXT_AA_COUNT - 1);
+    s.letter_spacing = 11; // steps of 4
+    s.text_color = -3;
+    s.clamp();
+    CHECK_EQ(s.letter_spacing, 8);
+    CHECK_EQ(s.text_color, 0);
+    s.letter_spacing = 24;
+    s.text_color = 99;
+    s.clamp();
+    CHECK_EQ(s.letter_spacing, 20);
+    CHECK_EQ(s.text_color, TEXT_COLOR_COUNT - 1);
+    s.letter_spacing = -4;
+    s.clamp();
+    CHECK_EQ(s.letter_spacing, 0);
     ReaderSettings a, b;
     b.theme = 2;
-    CHECK(!a.layout_differs(b)); // a theme is just colours
+    b.text_color = 3;
+    CHECK(!a.layout_differs(b)); // just colours
+    b.letter_spacing = 4;
+    CHECK(a.layout_differs(b));
+    b.letter_spacing = 0;
     b.font_size = 30;
     CHECK(a.layout_differs(b));
+}
+
+// Every text colour can be read on every theme (WCAG's 4.5:1), and on none
+// of them is it another one's (D40).
+TEST(settings_text_colors) {
+    auto luminance = [](uint32_t c) {
+        double out = 0;
+        const double weight[] = {0.0722, 0.7152, 0.2126};
+        for (int i = 0; i < 3; i++) {
+            const double v = (c >> (8 * i) & 0xFF) / 255.0;
+            out += weight[i] * (v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4));
+        }
+        return out;
+    };
+    auto contrast = [&](uint32_t a, uint32_t b) {
+        const double la = luminance(a), lb = luminance(b);
+        return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+    };
+    for (int t = 0; t < THEME_COUNT; t++) {
+        std::set<uint32_t> seen;
+        ReaderSettings s;
+        s.theme = t;
+        CHECK_EQ(s.ink(), THEMES[t].text); // the theme's own, unless chosen
+        const double own = contrast(s.ink(), s.background());
+        for (s.text_color = 0; s.text_color < TEXT_COLOR_COUNT; s.text_color++) {
+            const double c = contrast(s.ink(), s.background());
+            if (c < 4.5)
+                std::fprintf(stderr, "  %s on %s: %.1f\n", TEXT_COLORS[s.text_color].id, THEMES[t].id, c);
+            CHECK(c >= 4.5);
+            CHECK(seen.insert(s.ink()).second);
+            const std::string id = TEXT_COLORS[s.text_color].id;
+            if (id == "stronger")
+                CHECK(c > own);
+            else if (id == "softer")
+                CHECK(c < own);
+        }
+    }
+}
+
+TEST(settings_word_space) {
+    ReaderSettings s;
+    for (const FontDef& f : FONTS) {
+        s.font = f.id;
+        s.letter_spacing = 0;
+        // As the font has it, but for OpenDyslexic's.
+        CHECK_EQ(s.word_space_percent() == 100, f.space < 0.6f);
+        int last = s.word_space_percent();
+        for (s.letter_spacing = 4; s.letter_spacing <= 20; s.letter_spacing += 4) {
+            CHECK(s.word_space_percent() > last); // wider along with the letters
+            last = s.word_space_percent();
+        }
+        CHECK(last <= 500); // crengine's limit
+    }
+    s.font = "unknown";
+    CHECK(s.word_space_percent() > 0);
 }
 
 TEST(state_roundtrip) {
     StateStore s;
     s.settings.theme = 2;
+    s.settings.text_color = 3;
+    s.settings.letter_spacing = 12;
+    s.settings.font = "opendyslexic";
     s.settings.font_size = 28;
     BookState& b = s.at("/books/a.epub");
     b.xpointer = "/body/DocFragment[3]/body/p[12]/text().5";
@@ -205,6 +282,9 @@ TEST(state_roundtrip) {
     StateStore t;
     CHECK(t.from_json(s.to_json()));
     CHECK_EQ(t.settings.theme, 2);
+    CHECK_EQ(t.settings.text_color, 3);
+    CHECK_EQ(t.settings.letter_spacing, 12);
+    CHECK_EQ(t.settings.font, "opendyslexic");
     CHECK_EQ(t.settings.font_size, 28);
     BookState* a = t.find("/books/a.epub");
     CHECK(a != nullptr);
@@ -222,9 +302,11 @@ TEST(state_roundtrip) {
 
 TEST(state_bad_values) {
     StateStore t;
-    CHECK(t.from_json("{\"settings\":{\"font_size\":\"big\",\"theme\":\"nope\"},\"books\":{\"/x\":{\"percent\":99999}}}"));
+    CHECK(t.from_json("{\"settings\":{\"font_size\":\"big\",\"theme\":\"nope\",\"text_color\":\"pink\",\"letter_spacing\":[]},\"books\":{\"/x\":{\"percent\":99999}}}"));
     CHECK_EQ(t.settings.font_size, 24);
     CHECK_EQ(t.settings.theme, 0);
+    CHECK_EQ(t.settings.text_color, 0);
+    CHECK_EQ(t.settings.letter_spacing, 0);
     CHECK_EQ(t.find("/x")->percent, 10000);
 }
 
@@ -667,6 +749,9 @@ TEST(engine_position_stability) {
     v.progress_line = true;
     v.vert_margin = 96;
     variants.push_back(v);
+    v = ReaderSettings{};
+    v.letter_spacing = 20;
+    variants.push_back(v);
     int books = 0;
     for (const DirEntry& f : files) {
         if (!is_book_file(f.name))
@@ -794,6 +879,61 @@ TEST(engine_variation_selectors_invisible) {
             ink += (p & 0xFFFFFF) != (with[0] & 0xFFFFFF);
         CHECK(ink > 1000); // something was drawn
         CHECK(with == without);
+    }
+    engine::shutdown();
+}
+
+// Words in <code> stay in their sentence, as those in <kbd> do (D40), and
+// letters and words are further apart with each step of letter spacing, at
+// the Deck's size and a TV's, with any font.
+TEST(engine_code_and_letter_spacing) {
+    const char* dir = test_env("DECKREADER_TEST_HOSTILE_DIR");
+    const char* fonts = test_env("DECKREADER_TEST_FONTS");
+    const char* data = test_env("DECKREADER_TEST_ENGINE_DATA");
+    if (!dir || !fonts || !data) {
+        std::fprintf(stderr, "  (skipped engine_code_and_letter_spacing: set DECKREADER_TEST_HOSTILE_DIR/_FONTS/_ENGINE_DATA)\n");
+        return;
+    }
+    // What up to 0.5.0 was cached goes away.
+    const std::string cache = temp_dir();
+    make_dirs(cache + "/layout/old");
+    CHECK(write_file_atomic(cache + "/layout/book.cr3", "x"));
+    CHECK(engine::init(fonts, data, cache));
+    CHECK(!is_dir(cache + "/layout"));
+    const int W = 1280, H = 800;
+    std::vector<uint32_t> code(W * H), kbd(W * H);
+    for (auto [name, px] : {std::pair<const char*, uint32_t*>{"/code.epub", code.data()}, {"/kbd.epub", kbd.data()}}) {
+        Book b;
+        std::string err;
+        CHECK(b.open(std::string(dir) + name, &err));
+        CHECK(b.configure(ReaderSettings{}, W, H, 1.0f));
+        CHECK(b.render(0, px, W, H));
+    }
+    CHECK(code == kbd);
+    for (int k : {1, 3}) {
+        for (const FontDef& f : FONTS) {
+            Book b;
+            std::string err;
+            CHECK(b.open(std::string(dir) + "/code.epub", &err));
+            ReaderSettings s;
+            s.font = f.id;
+            s.font_size = 14; // each sentence on a line
+            s.pages = 1;
+            std::vector<uint32_t> px(static_cast<size_t>(W * k) * static_cast<size_t>(H * k));
+            int last = 0;
+            for (s.letter_spacing = 0; s.letter_spacing <= 20; s.letter_spacing += 20) {
+                CHECK(b.configure(s, W * k, H * k, static_cast<float>(k)));
+                CHECK(b.render(0, px.data(), W * k, H * k));
+                int right = 0;
+                for (int y = 0; y < H * k; y++)
+                    for (int x = W * k - 1; x > right; x--)
+                        if ((px[static_cast<size_t>(y) * static_cast<size_t>(W * k) + static_cast<size_t>(x)] & 0xFFFFFF) !=
+                            (px[0] & 0xFFFFFF))
+                            right = x;
+                CHECK(right > last * 11 / 10);
+                last = right;
+            }
+        }
     }
     engine::shutdown();
 }

@@ -29,8 +29,10 @@ template <typename T> static void get_to(const json& j, const char* key, T& out)
 static json settings_to_json(const ReaderSettings& s) {
     return json{
         {"theme", THEMES[s.theme].id},
+        {"text_color", TEXT_COLORS[s.text_color].id},
         {"font", s.font},
         {"font_size", s.font_size},
+        {"letter_spacing", s.letter_spacing},
         {"line_spacing", s.line_spacing},
         {"para_spacing", s.para_spacing},
         {"side_margin", s.side_margin},
@@ -51,8 +53,14 @@ static ReaderSettings settings_from_json(const json& j) {
     for (int i = 0; i < THEME_COUNT; i++)
         if (theme == THEMES[i].id)
             s.theme = i;
+    std::string color;
+    get_to(j, "text_color", color);
+    for (int i = 0; i < TEXT_COLOR_COUNT; i++)
+        if (color == TEXT_COLORS[i].id)
+            s.text_color = i;
     get_to(j, "font", s.font);
     get_to(j, "font_size", s.font_size);
+    get_to(j, "letter_spacing", s.letter_spacing);
     get_to(j, "line_spacing", s.line_spacing);
     get_to(j, "para_spacing", s.para_spacing);
     get_to(j, "side_margin", s.side_margin);

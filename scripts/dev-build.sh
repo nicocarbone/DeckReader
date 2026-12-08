@@ -143,8 +143,8 @@ while IFS="$tab" read -r type module url a b; do
         archive|file)
             case "$module" in
                 fonts) out=$dev/dl/$(basename "$url") ;;
-                # Their own folders: stix-math's OFL.txt is not Atkinson's.
-                stix-math|temml) mkdir -p "$dev/dl/$module"; out=$dev/dl/$module/$(basename "$url") ;;
+                # Their own folders: each has its OFL.txt.
+                lexend|opendyslexic|stix-math|temml) mkdir -p "$dev/dl/$module"; out=$dev/dl/$module/$(basename "$url") ;;
                 *) continue ;;
             esac
             if [ ! -f "$out" ] || [ "$(sha256sum "$out" | cut -d' ' -f1)" != "$a" ]; then
@@ -176,9 +176,10 @@ if [ ! -f "$fonts/.done" ]; then
     rm -rf "$tmp"
     touch "$fonts/.done"
 fi
-# The math font and Temml (the manifest's stix-math and temml modules, D36).
-cmp -s "$dev/dl/stix-math/STIXTwoMath-Regular.otf" "$fonts/STIXTwoMath-Regular.otf" ||
-    cp "$dev/dl/stix-math/STIXTwoMath-Regular.otf" "$fonts/"
+# The fonts with modules of their own (D36, D40), and Temml.
+for f in "$dev"/dl/lexend/*.ttf "$dev"/dl/opendyslexic/*.otf "$dev"/dl/stix-math/*.otf; do
+    cmp -s "$f" "$fonts/$(basename "$f")" || cp "$f" "$fonts/"
+done
 temml_tgz=$dev/dl/temml/$(basename "$(awk -F'\t' '$1 == "archive" && $2 == "temml" {print $3}' "$dev/sources.tsv")")
 js=$dev/app/share/deckreader/js
 if [ ! -f "$js/temml.min.js" ] || [ "$temml_tgz" -nt "$js/temml.min.js" ]; then

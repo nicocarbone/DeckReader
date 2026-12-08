@@ -122,7 +122,7 @@ void ReaderScreen::draw_progress_line(int page, uint32_t* px, int w, int h) {
     const int y0 = std::clamp(cy - band / 2, 0, std::max(0, h - band));
     Canvas strip;
     strip.resize(w, band);
-    const Color ink = Color::hex(THEMES[s.theme].text, 0.6f);
+    const Color ink = Color::hex(s.ink(), 0.6f);
     const float base = static_cast<float>(cy - y0) + app_.text.cap_height(size, false) / 2;
     const float margin = std::max(s.side_margin, 16) * u;
     const float half = w / 2.0f - margin - 20 * u;
@@ -211,7 +211,7 @@ SDL_Texture* ReaderScreen::page_texture() {
 }
 
 uint32_t ReaderScreen::background() const {
-    return THEMES[app_.state.settings.theme].bg;
+    return app_.state.settings.background();
 }
 
 bool ReaderScreen::has_idle_work() const {
@@ -605,8 +605,8 @@ void ReaderScreen::toggle_bookmark() {
 // --- settings -------------------------------------------------------------------
 
 void ReaderScreen::apply_colors() {
-    const ThemeDef& t = THEMES[app_.state.settings.theme];
-    book_.set_colors(t.bg, t.text);
+    const ReaderSettings& s = app_.state.settings;
+    book_.set_colors(s.background(), s.ink());
 }
 
 void ReaderScreen::cycle_theme() {
@@ -670,6 +670,10 @@ void ReaderScreen::open_settings() {
         s->theme = (s->theme + d + THEME_COUNT) % THEME_COUNT;
         settings_changed(false);
     });
+    adjust("Text colour", [s] { return std::string(TEXT_COLORS[s->text_color].name); }, [this, s](int d) {
+        s->text_color = (s->text_color + d + TEXT_COLOR_COUNT) % TEXT_COLOR_COUNT;
+        settings_changed(false);
+    });
     adjust("Progress line", [s] { return std::string(s->progress_line ? "On" : "Off"); }, [this, s](int) {
         s->progress_line = !s->progress_line;
         settings_changed(true);
@@ -680,6 +684,10 @@ void ReaderScreen::open_settings() {
     });
     adjust("Font size", [s] { return std::to_string(s->font_size); }, [this, s](int d) {
         s->font_size += d;
+        settings_changed(true);
+    });
+    adjust("Letter spacing", [s] { return letter_spacing_label(s->letter_spacing); }, [this, s](int d) {
+        s->letter_spacing += 4 * d;
         settings_changed(true);
     });
     adjust("Line spacing", [s] { return line_spacing_label(s->line_spacing); }, [this, s](int d) {

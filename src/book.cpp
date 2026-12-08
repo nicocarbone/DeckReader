@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <functional>
+#include <system_error>
 
 #include <crengine.h>
 #include <crhyphman.h>
@@ -81,7 +83,11 @@ bool init(const std::string& fonts_dir, const std::string& crengine_data_dir, co
 
     // crengine keeps parsed and laid-out books here, so reopening a book is
     // fast (requirements 7.1).
-    std::string cr_cache = path_join(cache_dir, "layout");
+    // "layout" was the folder up to 0.5.0, whose books have <code> on lines
+    // of its own (D40).
+    std::error_code ec;
+    std::filesystem::remove_all(path_join(cache_dir, "layout"), ec);
+    std::string cr_cache = path_join(cache_dir, "layout-2");
     make_dirs(cr_cache);
     ldomDocCache::init(u32(cr_cache), 128u << 20);
     return true;
@@ -189,6 +195,9 @@ bool Book::open(const std::string& path, std::string* error) {
     view_->setPageHeaderInfo(0); // our own HUD replaces crengine's status line
     view_->setMinFontSize(6);
     view_->setMaxFontSize(400);
+    // Before it is loaded: crengine decides then what starts a new line, and
+    // its own stylesheet has <code> do it in the middle of a sentence (D40).
+    view_->setStyleSheet(lString8(g_base_css.c_str()));
     if (!load_document(*view_, path, false)) {
         view_.reset();
         if (error)
@@ -221,13 +230,22 @@ void Book::close() {
     configured_ = false;
 }
 
-std::string Book::make_css(const ReaderSettings& s) const {
+std::string Book::make_css(const ReaderSettings& s, float unit) const {
     std::string css = g_base_css;
     css += "\n/* DeckReader settings */\n";
     // Text always takes the theme's ink: publishers' black text vanishes on
     // the OLED themes and their blue links are unreadable there. Images
     // keep their colours; links stay underlined (D14).
     css += "* { color: inherit !important; background-color: transparent !important; }\n";
+    if (s.letter_spacing > 0) {
+        // crengine cuts the spacing to whole pixels: half a pixel more
+        // rounds it. No ligatures, which would keep their letters together.
+        const double px = std::max(1.0, std::round(static_cast<double>(s.font_size) * unit));
+        css += strf("* { letter-spacing: inherit !important; }\n"
+                    "body { letter-spacing: %.4fem !important; font-variant-ligatures: no-common-ligatures; }\n"
+                    "math, math * { letter-spacing: normal !important; }\n",
+                    s.letter_spacing / 100.0 + 0.5 / px);
+    }
     if (s.line_spacing > 0)
         css += strf("body, p, li, blockquote, dd, dt { line-height: %d.%d !important; }\n", s.line_spacing / 10,
                     s.line_spacing % 10);
@@ -287,6 +305,7 @@ bool Book::configure(const ReaderSettings& s, int w, int h, float unit) {
     // Justified lines may shrink spaces to 75% (crengine's default, 50%,
     // glues words together; 75% is what KOReader settled on).
     p->setInt(PROP_FORMAT_MIN_SPACE_CONDENSING_PERCENT, 75);
+    p->setInt(PROP_FORMAT_SPACE_WIDTH_SCALE_PERCENT, s.word_space_percent());
     p->setInt(PROP_LANDSCAPE_PAGES, s.pages);
     p->setBool(PROP_FOOTNOTES, true);
     p->setInt(PROP_INTERLINE_SPACE, 100);
@@ -307,8 +326,8 @@ bool Book::configure(const ReaderSettings& s, int w, int h, float unit) {
     p->setInt(PROP_PAGE_MARGIN_TOP, vert);
     p->setInt(PROP_PAGE_MARGIN_BOTTOM, vert + band);
 
-    const std::string css = make_css(s);
-    if (!configured_ || css != make_css(applied_))
+    const std::string css = make_css(s, unit);
+    if (!configured_ || css != make_css(applied_, unit_))
         view_->setStyleSheet(lString8(css.c_str()));
     // Size first: crengine caps margins at a fifth of the view's current
     // size, and a new view is 400x200, so margins applied before the first

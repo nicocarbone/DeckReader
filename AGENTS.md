@@ -86,7 +86,7 @@ look at them before finishing.
   them or their contents. Published pictures come from public-domain books
   (`tools/make-screenshots.sh`).
 
-## Current state (2026-12-07, v0.5.0 released)
+## Current state (2026-12-07, v0.5.1 released)
 
 - First version written and tested headless (offscreen and gamescope, at
   1280×800 and 4K) with nine real EPUBs (Spanish and English): all open
@@ -145,6 +145,10 @@ look at them before finishing.
   4K), and confirmed on the owner's Steam Deck (test bundles v0.5.0-test1
   and test2). Fourth audit (ISSUES.md, Gemini) reviewed in D39: nearly
   everything fixed, the rest declined with reasons.
+- v0.5.1 released on 2026-12-07: OpenDyslexic and Lexend, letter spacing,
+  text colour, and `<code>` inside sentences (D40), tested with unit tests
+  and headless runs (1280×800 and 4K), and confirmed on the owner's Steam
+  Deck with test bundle v0.5.1-test1.
 - Next: the Calibre library over OPDS (v0.6), Google Drive folders
   (v0.6.x), feeds (v0.7), the on-screen keyboard (v0.8), whole wikis
   offline from Kiwix's ZIM files (v0.9); maybe later, Calibre's wireless

@@ -93,10 +93,14 @@ reviewed (D38).
 - Later, if plain text proves too poor: notes in the book's own style
   (italics, formulas, pictures).
 
-## Reading comfort (after v0.5.0)
+## v0.5.1: easier reading (released 2026-12-07)
+
+- OpenDyslexic and Lexend, letter spacing, and a choice of text colour
+  (D40). Confirmed on the owner's Steam Deck (test bundle v0.5.1-test1).
+
+## Reading comfort (after v0.5.1)
 
 - Fallback fonts for CJK, Arabic and Hebrew text (Noto subsets; D9).
-- Optional dyslexia-oriented font (OpenDyslexic).
 - "Open with" from Desktop Mode: quit after closing the book
   (DeckVideoPlayer D21).
 - Book info: series, description; delete or hide a book.

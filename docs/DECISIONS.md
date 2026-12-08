@@ -102,8 +102,9 @@ page (D35).
 Literata (serif, made for e-reading), Inter (sans-serif; DeckVideoPlayer's
 interface font) and Atkinson Hyperlegible, all OFL. crengine registers only
 these (`InitFontManager(..., false)`): system fonts would make the look
-depend on the host and fontconfig scans slow down the start. Literata and
-Inter are the fallbacks for missing glyphs. Not covered yet: CJK, Arabic,
+depend on the host and fontconfig scans slow down the start. (Lexend and
+OpenDyslexic since v0.5.1, D40.) Literata and Inter are the fallbacks for
+missing glyphs. Not covered yet: CJK, Arabic,
 Hebrew scripts (roadmap).
 
 ## D10. Removable media from /proc/self/mountinfo
@@ -1305,3 +1306,40 @@ more: 687 notes, 1,112 jumps, at most 6 ms for a screen.
   the links' places to know that a tap isn't on one.
 - **V5-OPT-3**: the overlay's 4 MB stay while "Back to page N" shows, as
   with a bookmark on the screen. Frames are still drawn only on change.
+
+## D40. Fonts for easier reading, letter spacing, text colour (v0.5.1)
+
+Asked for by the owner: fonts for dyslexia, and maybe font colours. The
+studies on dyslexia fonts disagree, and where a font helps it seems to be
+because of its spacing; so there are two fonts, and a spacing setting that
+works with all of them.
+
+- **OpenDyslexic 0.990 and Lexend 1.008**, regular and bold, both OFL.
+  crengine slants them for italics. Lexend has none. OpenDyslexic's are
+  not used: the italic one isn't flagged as italic, so crengine took it
+  for a second regular one and kept whichever the folder listed first,
+  and it is an older, narrower drawing. OFL's reserved name rules out
+  fixing the file. OpenDyslexic 2 (the one older
+  e-readers have, narrower) is partly CC-BY and partly Bitstream's.
+- **Letter spacing** is CSS (`letter-spacing`, inherited by everything but
+  formulas), in steps of 4% of the font size: a pixel at the Deck's
+  default size, as crengine cuts it to whole pixels (so half a pixel is
+  added). Ligatures are off with it: they would keep their letters
+  together.
+- **Words move apart along with the letters**, by 1.5 times as much:
+  wider letters alone run the words together and can slow reading. It is
+  crengine's space width, a percentage of the font's own, hence each
+  font's space in `FONTS`. OpenDyslexic's is as wide as a letter (0.85 em,
+  three times the others') and justified lines had holes: 0.6 em.
+- **Text colour**: a short list, each with a shade for dark pages and one
+  for light ones, instead of a colour picker, which takes work with a
+  controller and lets one choose what can't be read. A test checks 4.5:1
+  for each on each theme. All text already takes the theme's ink (D14), so
+  it is one value, applied without a new layout; formulas, the progress
+  line and the plate behind line art (D26) follow it.
+- Found on the way: **`<code>` started a new line** in the middle of a
+  sentence. crengine decides what is a block when it loads a book, with
+  the stylesheet it has then: its own, where `code` is one. Ours is now
+  set first. Books cached before keep the old blocks, so the cache moves
+  to `layout-2` and the old one is deleted. Saved positions hold: they
+  don't count crengine's own boxes.

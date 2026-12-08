@@ -70,7 +70,7 @@ KEEP=1 tools/headless-run.sh -- "idle; shot:$shots/start.png;
     key:view; idle; shot:$shots/contents.png; key:back;
     key:menu; idle; shot:$shots/settings.png; key:back; $settle
     $close_book
-    $(open_book 5) key:menu; $(rep 3 down) key:right; key:back; key:y; key:y; wait:1500; $settle
+    $(open_book 5) key:menu; $(rep 4 down) key:right; key:back; key:y; key:y; wait:1500; $settle
     shot:$shots/sepia.png;
     $close_book
     $(open_book 0) key:y; $(rep 4 r2) $(rep 2 right) $settle shot:$shots/day.png;

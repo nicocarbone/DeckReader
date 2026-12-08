@@ -22,7 +22,7 @@
       <li>EPUB 2 and 3 with real book typography: hyphenation, justification, illustrations</li>
       <li>Two pages side by side on the wide screen, or one page</li>
       <li>OLED black, OLED dark, sepia and day themes, switched instantly</li>
-      <li>Literata, Inter and Atkinson Hyperlegible fonts; size, spacing and margins</li>
+      <li>Literata, Inter, Atkinson Hyperlegible, Lexend and OpenDyslexic fonts; size, letter and line spacing, margins and text colour</li>
       <li>Contents, bookmarks, and a left-stick scrub through the whole book</li>
       <li>Reading position saved on every page turn, safe against sleep and power loss</li>
       <li>Library from ~/Books, the microSD card and USB drives, with covers and recently read books</li>
@@ -75,6 +75,9 @@
   <url type="donation">https://ko-fi.com/nicocarbone</url>
   <releases>
     <!-- Set the date when tagging the release (docs/DEVELOPMENT.md §6). -->
+    <release version="0.5.1" date="2026-12-07">
+      <description><p>Two fonts for easier reading (OpenDyslexic and Lexend), letter spacing and a choice of text colour. Words in a code font no longer start a new line.</p></description>
+    </release>
     <release version="0.5.0" date="2026-12-07">
       <description><p>Footnotes open in a panel on the page, picked with the right stick or a tap, and links inside a book can be followed, with B to go back.</p></description>
     </release>

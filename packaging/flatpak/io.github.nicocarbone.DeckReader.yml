@@ -153,6 +153,41 @@ modules:
         sha256: f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143
         dest: atkinson
 
+  # Fonts for easier reading (D40). SIL OFL 1.1. Modules of their own, as
+  # each has an OFL.txt. crengine slants them for italics: Lexend has none,
+  # and OpenDyslexic's are an older drawing that doesn't say it is italic.
+  - name: lexend
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t ${FLATPAK_DEST}/share/deckreader/fonts Lexend-Regular.ttf Lexend-Bold.ttf
+      - install -Dm644 OFL.txt ${FLATPAK_DEST}/share/licenses/fonts/Lexend-OFL.txt
+    sources:
+      - type: file
+        url: https://github.com/googlefonts/lexend/raw/7894f02b2e7eabc48595f1d4eff3b17b48c6e651/fonts/lexend/ttf/Lexend-Regular.ttf
+        sha256: e2082c28389e9871d5d77ae9163d5c0c1c259fe39bdac91f73d56a600b61f60f
+      - type: file
+        url: https://github.com/googlefonts/lexend/raw/7894f02b2e7eabc48595f1d4eff3b17b48c6e651/fonts/lexend/ttf/Lexend-Bold.ttf
+        sha256: 4509838acc21f2c066e9874c9c5eb52b9b8cdac1771a9c1fe9e7e2cda41ce082
+      - type: file
+        url: https://github.com/googlefonts/lexend/raw/7894f02b2e7eabc48595f1d4eff3b17b48c6e651/OFL.txt
+        sha256: 5da8505887d0fa7fe963445fd58852707fda34adfeb65af25c99d152bab285bd
+
+  - name: opendyslexic
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t ${FLATPAK_DEST}/share/deckreader/fonts OpenDyslexic-Regular.otf OpenDyslexic-Bold.otf
+      - install -Dm644 OFL.txt ${FLATPAK_DEST}/share/licenses/fonts/OpenDyslexic-OFL.txt
+    sources:
+      - type: file
+        url: https://github.com/antijingoist/opendyslexic/raw/1824da5c0e41dc3e13ffc7f3a636dcaf695d61b7/compiled/OpenDyslexic-Regular.otf
+        sha256: 32f5840fb2bf844bdabafe372591ddfb9286e98117f5b21950aaf54ea856919a
+      - type: file
+        url: https://github.com/antijingoist/opendyslexic/raw/1824da5c0e41dc3e13ffc7f3a636dcaf695d61b7/compiled/OpenDyslexic-Bold.otf
+        sha256: 5d690ea4c87ccb0d5d5d81487826a395e9b20a6c1d606f1f262c060d2bef4f03
+      - type: file
+        url: https://github.com/antijingoist/opendyslexic/raw/1824da5c0e41dc3e13ffc7f3a636dcaf695d61b7/OFL.txt
+        sha256: caafcccfb70fc72458fcbda812ec8f0a06cb300cbabb87eabbb30b946124394b
+
   # The math font for formulas in articles and books (D36). SIL OFL 1.1.
   # Its own module: its OFL.txt would clash with Atkinson's in "fonts".
   - name: stix-math

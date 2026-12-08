@@ -127,9 +127,11 @@ when stopped (D28).
 
 - `engine::init`: crengine log level, bundled fonts only (D9), hyphenation
   patterns from `/app/share/crengine-ng/hyph`, crengine's `epub.css`, and its
-  layout cache in `$XDG_CACHE_HOME/deckreader/layout` (fast reopen).
+  layout cache in `$XDG_CACHE_HOME/deckreader/layout-2` (fast reopen).
+- `Book::open` sets `epub.css` before loading: crengine fixes then what is
+  a block and what is inline (D40).
 - `Book::configure(settings, w, h, unit)`: maps reading settings to crengine
-  properties (font face/size, AA, hinting, HarfBuzz shaping, margins, two
+  properties (font face/size, space width, AA, hinting, HarfBuzz shaping, margins, two
   pages, embedded styles/fonts, hyphenation by the book's language, render
   DPI) and to CSS rules appended to `epub.css` (D14); re-lays out only when
   something that affects layout changed, keeping the position.
@@ -146,7 +148,7 @@ when stopped (D28).
 | `$XDG_DATA_HOME/deckreader/wikipedia/<id>.epub` | Wikipedia articles; the id is a hash of the wiki and the title (D37) |
 | `$XDG_DATA_HOME/deckreader/wikipedia/lists.json` | Which reading list has which article: the library's folders (D37) |
 | `$XDG_CACHE_HOME/deckreader/metadata.json`, `covers/*.png` | Library titles/authors/covers |
-| `$XDG_CACHE_HOME/deckreader/layout/` | crengine's laid-out books |
+| `$XDG_CACHE_HOME/deckreader/layout-2/` | crengine's laid-out books |
 | `/app/share/deckreader/` | `config.ini` template, `fonts/`, `build-info` |
 | `/app/share/crengine-ng/` | `epub.css` and the other stylesheets, `hyph/` patterns |
 
